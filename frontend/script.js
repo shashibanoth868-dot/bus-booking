@@ -20,6 +20,15 @@ const store = {
   set bookings(v){ localStorage.setItem("busBookings",JSON.stringify(v)); updateCount(); }
 };
 let currentBus=null, currentDate="", selected=new Set();
+const PALETTES=[["#f59e0b","#ec4899"],["#06b6d4","#7c3aed"],["#22c55e","#06b6d4"],["#ec4899","#7c3aed"],["#f97316","#ef4444"],["#3b82f6","#06b6d4"]];
+function palette(id){let n=[...id].reduce((a,c)=>a+c.charCodeAt(0),0);return PALETTES[n%PALETTES.length];}
+function rating(id){let n=[...id].reduce((a,c)=>a+c.charCodeAt(0),0);return (4.1+(n%8)/10).toFixed(1);}
+function addTilt(el,max=7){
+  if(!el||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  el.addEventListener("mousemove",e=>{const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;el.style.transform=`perspective(900px) rotateX(${(-y*max).toFixed(2)}deg) rotateY(${(x*max).toFixed(2)}deg) translateY(-4px)`;});
+  el.addEventListener("mouseleave",()=>el.style.transform="");
+}
+function tiltAll(scope=document){scope.querySelectorAll(".tilt,.bus-card,.booking-card").forEach(el=>addTilt(el));scope.querySelectorAll(".tilt-soft").forEach(el=>addTilt(el,3));}
 
 function show(view){
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));
@@ -63,13 +72,14 @@ function search(e){
   found.forEach(b=>{
     const left=b.seats-bookedSeats(b.id,date).size;
     const div=document.createElement("div"); div.className="card bus-card";
-    div.innerHTML=`<div><div class="bus-name">${b.name}</div>
-      <div class="bus-meta"><span class="route">${b.from} ${b.dep} → ${b.to} ${b.arr}</span><br>${b.type} • <span class="seats-left">${left} seats left</span></div></div>
-      <div style="text-align:right"><div class="price">₹${b.fare}</div><button class="primary" ${left===0?"disabled":""}>Select Seats</button></div>`;
+    const [c1,c2]=palette(b.id); div.style.setProperty("--c1",c1); div.style.setProperty("--c2",c2);
+    div.innerHTML=`<div><div class="bus-top"><div class="bus-avatar">🚌</div><div><div class="bus-name">${b.name}<span class="chip">${b.type}</span></div><div class="rating">★ ${rating(b.id)} rated</div></div></div>
+      <div class="bus-meta"><span class="route">${b.from} ${b.dep} → ${b.to} ${b.arr}</span><br>❄️ Comfort • 🔌 Charging • <span class="seats-left">💺 ${left} seats left</span></div></div>
+      <div style="text-align:right"><div class="price">₹${b.fare}</div><div class="per">per seat</div><button class="primary" ${left===0?"disabled":""}>Select Seats →</button></div>`;
     div.querySelector("button").onclick=()=>openSeats(b);
     $("results").appendChild(div);
   });
-  $("resultsWrap").scrollIntoView({behavior:"smooth"});
+  tiltAll($("results")); $("resultsWrap").scrollIntoView({behavior:"smooth"});
 }
 function openSeats(bus){
   currentBus=bus; selected=new Set();
@@ -114,8 +124,9 @@ function renderBookings(){
   $("noBookings").hidden=list.length>0;
   list.forEach(b=>{
     const div=document.createElement("div"); div.className="card booking-card";
-    div.innerHTML=`<div><div class="status">Confirmed • ${b.id}</div>
-      <div class="bus-name">${b.busName}</div>
+    const [c1,c2]=palette(b.busId||b.id); div.style.setProperty("--c1",c1); div.style.setProperty("--c2",c2);
+    div.innerHTML=`<div><div class="status">✅ Confirmed • ${b.id}</div>
+      <div class="bus-name">🚌 ${b.busName}</div>
       <div class="bus-meta"><span class="route">${b.from} ${b.dep} → ${b.to} ${b.arr}</span><br>
       ${fmtDate(b.date)} • Seats ${b.seats.join(", ")} • ${b.name}</div></div>
       <div style="text-align:right"><div class="price">₹${b.fare.toLocaleString("en-IN")}</div>
@@ -125,5 +136,6 @@ function renderBookings(){
     };
     wrap.appendChild(div);
   });
+  tiltAll(wrap);
 }
-init();
+init(); tiltAll();

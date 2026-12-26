@@ -1,19 +1,29 @@
-# Bus Booking Frontend
+# Bus Booking Website
 
-Frontend UI for the Bus Booking project (planned).
+A complete bus booking website in one folder. **No server, no installation needed.**
 
-It will connect to the backend REST API in [`../backend`](../backend):
+## How to use (Chrome)
+1. Download / unzip this folder.
+2. Open the folder and double-click **`index.html`** — it opens in Chrome.
+3. Search buses (From → To → Date), select seats, enter passenger details, confirm booking.
+4. See or cancel your bookings under **My Bookings**.
 
-- Search buses: `GET /api/buses?from=Hyderabad&to=Varanasi`
-- Seat selection: `GET /api/buses/:id/seats?date=YYYY-MM-DD`
-- Login / register: `POST /api/auth/login`, `POST /api/auth/register`
-- Bookings: `POST /api/bookings`, `GET /api/bookings`
+Your bookings are saved in the browser (localStorage), so they stay even after closing Chrome.
 
-## Planned Pages
+## Files
+- `index.html` — page structure
+- `style.css` — modern 3D design — gradient hero, glassmorphism, tilt hover effects, responsive
+- `script.js` — bus data, search, seat selection, booking logic
 
-- Home / bus search
-- Bus results + seat selection
-- Login / register
-- My bookings
+## Features
+- Bus search by route and date with sample routes (Hyderabad, Varanasi, Bengaluru, Chennai, Mumbai, Delhi, etc.)
+- Visual seat map with available / selected / booked seats
+- Booking form with phone validation and fare calculation
+- Ticket confirmation with Booking ID
+- My Bookings list with cancel option
 
-Status: placeholder — backend API is ready, frontend UI is next.
+Live site: https://shashibanoth868-dot.github.io/bus-booking/frontend/
+
+Backend API is in the `backend/` folder of the [bus-booking](https://github.com/shashibanoth868-dot/bus-booking) repository.
+
+Built by Banoth Shashikanth — CSE 2nd year, IIT BHU.
