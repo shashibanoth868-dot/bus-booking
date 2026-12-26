@@ -1,0 +1,54 @@
+*{box-sizing:border-box;margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{background:#f4f6fb;color:#17203a;min-height:100vh;display:flex;flex-direction:column}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#14213d;color:#fff;padding:14px 20px;position:sticky;top:0;z-index:5}
+.brand{font-size:1.4rem;font-weight:800}.brand span{color:#fca311}
+.nav-btn{background:transparent;border:1px solid #ffffff55;color:#fff;padding:8px 14px;border-radius:999px;cursor:pointer;font-weight:600}
+.nav-btn.active{background:#fca311;color:#14213d;border-color:#fca311}
+.badge{background:#e63946;color:#fff;border-radius:999px;padding:1px 7px;font-size:.75rem}
+main{flex:1;width:min(1000px,94%);margin:0 auto;padding:24px 0 40px}
+.view{display:none}.view.active{display:block}
+.hero{text-align:center;padding:28px 0 8px}
+.hero h1{font-size:clamp(1.8rem,4vw,2.6rem)}
+.hero p{color:#5a6a8a;margin:8px 0 22px}
+.search-card{display:flex;gap:12px;align-items:end;justify-content:center;flex-wrap:wrap;background:#fff;padding:18px;border-radius:16px;box-shadow:0 8px 30px #14213d1a;text-align:left}
+label{display:flex;flex-direction:column;gap:6px;font-size:.85rem;font-weight:600;color:#41506e}
+select,input{padding:11px 12px;border:1.5px solid #ccd6ea;border-radius:10px;font-size:1rem;min-width:160px;background:#fff}
+select:focus,input:focus{outline:2px solid #fca311;border-color:transparent}
+.swap{border:none;background:#eef2fb;border-radius:50%;width:38px;height:38px;font-size:1.1rem;cursor:pointer}
+.primary{background:#fca311;color:#14213d;border:none;padding:12px 22px;border-radius:10px;font-weight:800;cursor:pointer;font-size:1rem}
+.primary:hover{filter:brightness(1.05)}
+.primary.big{width:100%;padding:14px}
+.error{color:#c1121f;font-weight:600;margin-top:12px}
+.muted{color:#5a6a8a}
+h2{margin:22px 0 14px}
+.results{display:grid;gap:14px}
+.card{background:#fff;border-radius:16px;padding:18px;box-shadow:0 6px 24px #14213d14}
+.bus-card{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+.bus-name{font-weight:800;font-size:1.1rem}
+.bus-meta{color:#5a6a8a;font-size:.92rem;margin-top:4px;line-height:1.5}
+.route{font-weight:700}
+.price{font-size:1.35rem;font-weight:800;color:#14213d}
+.seats-left{font-size:.85rem;color:#2a9d8f;font-weight:700}
+.back{background:none;border:none;color:#14213d;font-weight:700;cursor:pointer;font-size:1rem;padding:6px 0}
+.seat-layout{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media(max-width:760px){.seat-layout{grid-template-columns:1fr}}
+.driver{text-align:right;font-weight:700;color:#5a6a8a;margin-bottom:12px}
+.seat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:340px;margin:0 auto}
+.seat{aspect-ratio:1;border-radius:10px 10px 4px 4px;border:2px solid #b9c6e2;background:#eef2fb;display:grid;place-items:center;font-size:.78rem;font-weight:700;cursor:pointer}
+.seat.aisle{visibility:hidden}
+.seat.available:hover{border-color:#fca311}
+.seat.selected{background:#fca311;border-color:#fca311;color:#14213d}
+.seat.booked{background:#d7dce8;color:#8a96b2;cursor:not-allowed;text-decoration:line-through}
+.legend{display:flex;gap:16px;justify-content:center;margin-top:16px;font-size:.85rem;flex-wrap:wrap}
+.legend .seat{width:18px;height:18px;display:inline-block;vertical-align:-3px;cursor:default}
+.booking-form{display:grid;gap:14px}
+.booking-form input{min-width:0;width:100%}
+.summary{background:#f4f6fb;border-radius:10px;padding:12px;display:grid;gap:6px}
+.success{text-align:center;max-width:520px;margin:30px auto}
+.tick{font-size:3rem}
+#ticket{text-align:left;background:#f4f6fb;border:2px dashed #b9c6e2;border-radius:12px;padding:16px;margin:18px 0;line-height:1.8}
+.booking-card{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+.cancel{background:#fff;border:1.5px solid #e63946;color:#e63946;padding:9px 16px;border-radius:10px;font-weight:700;cursor:pointer}
+.cancel:hover{background:#e63946;color:#fff}
+.status{font-size:.8rem;font-weight:800;color:#2a9d8f;text-transform:uppercase}
+footer{text-align:center;color:#5a6a8a;padding:18px;font-size:.88rem}
