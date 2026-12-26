@@ -87,7 +87,7 @@ function openSeats(bus){
   const taken=bookedSeats(bus.id,currentDate), grid=$("seatGrid"); grid.innerHTML="";
   for(let i=1;i<=bus.seats;i++){
     if(i%4===3){ const a=document.createElement("div"); a.className="seat aisle"; grid.appendChild(a); }
-    const s=document.createElement("button"); s.type="button"; s.textContent=i;
+    const s=document.createElement("button"); s.type="button"; s.setAttribute("aria-label","Seat "+i+(taken.has(i)?" booked":"")); s.innerHTML=`<span class="arm arm-l"></span><span class="arm arm-r"></span><span class="seat-back"><span class="headrest"></span><span class="seat-num">${i}</span></span><span class="seat-cushion"></span>`;
     s.className="seat "+(taken.has(i)?"booked":"available"); s.disabled=taken.has(i);
     s.onclick=()=>{ selected.has(i)?selected.delete(i):selected.add(i); s.classList.toggle("selected",selected.has(i)); updateSummary(); };
     grid.appendChild(s);
