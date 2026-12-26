@@ -7,46 +7,39 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="bg-orbs" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><span class="grid-floor"></span></div>
 <header class="topbar">
-  <div class="brand"><span class="brand-icon">🚌</span> Bus<span>Booking</span></div>
-  <nav>
-    <button class="nav-btn active" data-view="search">🔍 Search Buses</button>
-    <button class="nav-btn" data-view="bookings">🎟️ My Bookings <span id="bookingCount" class="badge">0</span></button>
-  </nav>
+  <div class="topbar-inner">
+    <div class="brand">Bus<span>Booking</span></div>
+    <nav>
+      <button class="nav-btn active" data-view="search">Search Buses</button>
+      <button class="nav-btn" data-view="bookings">My Bookings <span id="bookingCount" class="badge">0</span></button>
+    </nav>
+  </div>
 </header>
 
 <main>
   <section id="view-search" class="view active">
     <div class="hero">
-      <div class="hero-badge">✨ India’s colourful bus journeys</div>
-      <h1>Book your <span class="grad-text">bus journey</span><br>in 3D style 🚀</h1>
-      <p>Search routes, pick your seat on the live seat map, and book in seconds.</p>
-      <div class="floating-bus" aria-hidden="true">🚌</div>
-      <form id="searchForm" class="search-card tilt">
-        <label>📍 From
+      <h1>Book bus tickets online</h1>
+      <p>Search routes, choose your seat, and book in seconds.</p>
+      <form id="searchForm" class="search-card">
+        <label>From
           <select id="fromCity" required></select>
         </label>
-        <button type="button" id="swapBtn" class="swap" title="Swap cities">⇄</button>
-        <label>🏁 To
+        <button type="button" id="swapBtn" class="swap" title="Swap cities" aria-label="Swap cities">&#8646;</button>
+        <label>To
           <select id="toCity" required></select>
         </label>
-        <label>📅 Date
+        <label>Date
           <input type="date" id="travelDate" required>
         </label>
-        <button type="submit" class="primary">Search Buses →</button>
+        <button type="submit" class="primary">Search Buses</button>
       </form>
       <p id="searchError" class="error" hidden></p>
-      <div class="stats">
-        <div class="stat tilt"><strong>12+</strong><span>Routes</span></div>
-        <div class="stat tilt"><strong>10</strong><span>Cities</span></div>
-        <div class="stat tilt"><strong>⚡ 30s</strong><span>Booking</span></div>
-        <div class="stat tilt"><strong>💺 Live</strong><span>Seat Map</span></div>
-      </div>
       <div class="features">
-        <div class="feature tilt">❄️<h3>AC Sleepers</h3><p>Comfortable overnight journeys</p></div>
-        <div class="feature tilt">🛡️<h3>Safe Booking</h3><p>Instant ticket &amp; booking ID</p></div>
-        <div class="feature tilt">💸<h3>Best Fares</h3><p>Honest prices, no surprises</p></div>
+        <div class="feature"><h3>AC &amp; Sleeper Buses</h3><p>Comfortable buses on popular routes.</p></div>
+        <div class="feature"><h3>Live Seat Map</h3><p>See available seats and pick your favourite.</p></div>
+        <div class="feature"><h3>Instant Booking</h3><p>Get your booking ID immediately.</p></div>
       </div>
     </div>
 
@@ -57,50 +50,50 @@
   </section>
 
   <section id="view-seats" class="view">
-    <button class="back" id="backToResults">← Back to buses</button>
+    <button class="back" id="backToResults">&larr; Back to buses</button>
     <h2 id="seatTitle"></h2>
     <div class="seat-layout">
-      <div class="bus-map card tilt-soft">
-        <div class="bus-front"><span>🚌 FRONT</span><span class="driver">🧑‍✈️ Driver</span></div>
+      <div class="bus-map card">
+        <div class="bus-front"><span>Front</span><span class="driver">Driver</span></div>
         <div id="seatGrid" class="seat-grid"></div>
         <div class="legend">
-          <span><i class="seat available"><span class="arm arm-l"></span><span class="arm arm-r"></span><span class="seat-back"><span class="headrest"></span></span><span class="seat-cushion"></span></i> Available</span>
-          <span><i class="seat selected"><span class="arm arm-l"></span><span class="arm arm-r"></span><span class="seat-back"><span class="headrest"></span></span><span class="seat-cushion"></span></i> Selected</span>
-          <span><i class="seat booked"><span class="arm arm-l"></span><span class="arm arm-r"></span><span class="seat-back"><span class="headrest"></span></span><span class="seat-cushion"></span></i> Booked</span>
+          <span><i class="seat available"></i> Available</span>
+          <span><i class="seat selected"></i> Selected</span>
+          <span><i class="seat booked"></i> Booked</span>
         </div>
       </div>
-      <form id="bookingForm" class="card booking-form tilt-soft">
-        <h3>👤 Passenger details</h3>
+      <form id="bookingForm" class="card booking-form">
+        <h3>Passenger details</h3>
         <label>Full name <input id="pName" required placeholder="e.g. Banoth Shashikanth"></label>
         <label>Phone <input id="pPhone" required inputmode="tel" placeholder="10-digit mobile number"></label>
         <label>Email <input id="pEmail" type="email" placeholder="you@example.com"></label>
         <div class="summary">
-          <div>💺 Selected seats: <strong id="selSeats">None</strong></div>
-          <div>💰 Total fare: <strong id="totalFare">₹0</strong></div>
+          <div><span>Selected seats</span><strong id="selSeats">None</strong></div>
+          <div><span>Total fare</span><strong id="totalFare">&#8377;0</strong></div>
         </div>
         <p id="bookingError" class="error" hidden></p>
-        <button type="submit" class="primary big">✅ Confirm Booking</button>
+        <button type="submit" class="primary big">Confirm Booking</button>
       </form>
     </div>
   </section>
 
   <section id="view-success" class="view">
-    <div class="card success tilt">
-      <div class="tick">🎉</div>
-      <h2>Booking confirmed!</h2>
+    <div class="card success">
+      <div class="tick">&#10003;</div>
+      <h2>Booking confirmed</h2>
       <div id="ticket"></div>
-      <button class="primary" id="goBookings">🎟️ View My Bookings</button>
+      <button class="primary" id="goBookings">View My Bookings</button>
     </div>
   </section>
 
   <section id="view-bookings" class="view">
-    <h2>🎟️ My Bookings</h2>
+    <h2>My Bookings</h2>
     <div id="myBookings" class="results"></div>
-    <p id="noBookings" class="muted" hidden>No bookings yet. Search for a bus and book your first trip!</p>
+    <p id="noBookings" class="muted" hidden>No bookings yet. Search for a bus and book your first trip.</p>
   </section>
 </main>
 
-<footer>🚌 Bus Booking • Built by Banoth Shashikanth • Data saved in your browser</footer>
+<footer>Bus Booking &middot; Built by Banoth Shashikanth &middot; Data saved in your browser</footer>
 <script src="script.js"></script>
 </body>
 </html>

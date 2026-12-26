@@ -12,11 +12,11 @@ Your bookings are saved in the browser (localStorage), so they stay even after c
 
 ## Files
 - `index.html` — page structure
-- `style.css` — modern 3D design — gradient hero, glassmorphism, tilt hover effects, responsive
+- `style.css` — clean professional design — light background, neat cards, simple seat map, responsive
 - `script.js` — bus data, search, seat selection, booking logic
 
 ## Features
-- Bus search by route and date with sample routes (Hyderabad, Varanasi, Bengaluru, Chennai, Mumbai, Delhi, etc.)
+- Bus search by route and date with 36 sample buses across 20 cities (Hyderabad, Varanasi, Bengaluru, Chennai, Mumbai, Delhi, Tirupati, Lucknow, etc.)
 - Visual seat map with available / selected / booked seats
 - Booking form with phone validation and fare calculation
 - Ticket confirmation with Booking ID
