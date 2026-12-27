@@ -615,7 +615,7 @@
     var w = window.open("", "_blank");
     if (!w) { window.print(); return; }
     w.document.write("<html><head><title>BUS360 Ticket " + esc(lastBooking.id) + "</title>" +
-      "<style>body{font-family:system-ui;padding:32px}h1{color:#0369a1}.pnr{font-size:28px;font-weight:900}" +
+      "<style>body{font-family:system-ui;padding:32px}h1{color:#C94B1C}.pnr{font-size:28px;font-weight:900}" +
       "td{padding:7px 18px 7px 0}span{color:#666}</style></head><body>" +
       "<h1>BUS360 Ticket</h1><p>Your Journey, Your Seat, Your Experience.</p>" +
       ticketHtml(lastBooking).replace(/class="[^"]*"/g, "") +
@@ -786,12 +786,12 @@
     days.forEach(function (v, i) {
       var h = (v / max) * (canvas.height - 56);
       var grad = ctx.createLinearGradient(0, canvas.height - h, 0, canvas.height);
-      grad.addColorStop(0, "#00d4ff"); grad.addColorStop(1, "#0077ff");
+      grad.addColorStop(0, "#E85D26"); grad.addColorStop(1, "#D6A84B");
       ctx.fillStyle = grad;
       ctx.fillRect(i * bw + 14, canvas.height - 34 - h, bw - 28, h);
-      ctx.fillStyle = "#9db4cc"; ctx.font = "13px system-ui"; ctx.textAlign = "center";
+      ctx.fillStyle = "#77736F"; ctx.font = "13px system-ui"; ctx.textAlign = "center";
       ctx.fillText(labels[i], i * bw + bw / 2, canvas.height - 12);
-      ctx.fillStyle = "#f4f8ff";
+      ctx.fillStyle = "#252525";
       ctx.fillText(v ? "₹" + v : "₹0", i * bw + bw / 2, canvas.height - 42 - h);
     });
   }

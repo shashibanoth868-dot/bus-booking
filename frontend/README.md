@@ -2,8 +2,9 @@
 
 **Your Journey, Your Seat, Your Experience.**
 
-Premium dark-navy / electric-blue bus booking UI with an interactive 3D bus
-interior. **No server or installation needed** — open `index.html` in Chrome.
+Premium warm travel-inspired bus booking UI — off-white background, deep
+orange brand colour, charcoal text, white cards (no blue/purple theme) —
+with an interactive 3D bus interior. **No server or installation needed** — open `index.html` in Chrome.
 
 Live site: https://shashibanoth868-dot.github.io/bus-booking/frontend/
 

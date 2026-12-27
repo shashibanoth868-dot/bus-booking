@@ -3,9 +3,10 @@
 **Your Journey, Your Seat, Your Experience.**
 
 A complete bus booking platform inspired by RedBus, built as a full-stack
-project: a premium dark-navy / electric-blue frontend with an interactive 3D
-bus interior for seat selection, plus a Node.js + Express REST API with a
-SQLite database.
+project: a premium warm travel-inspired frontend (off-white `#F8F6F2`,
+deep orange `#E85D26` / `#C94B1C`, charcoal `#252525` — no blue/purple
+theme colours) with an interactive 3D bus interior for seat selection,
+plus a Node.js + Express REST API with a SQLite database.
 
 - **Live frontend:** https://shashibanoth868-dot.github.io/bus-booking/frontend/
 - **Repository:** https://github.com/shashibanoth868-dot/bus-booking
@@ -45,7 +46,10 @@ SQLite database.
 - **Admin dashboard (demo)** — revenue/bookings/seats stats, revenue chart,
   all bookings, add/edit/delete custom buses.
 - **Help & Support** — FAQ and support details.
-- Fully responsive (mobile / tablet / desktop), glassmorphism, animations.
+- Fully responsive (mobile / tablet / desktop), Inter/Poppins typography,
+  white cards with beige borders and soft shadows, warm sunrise hero artwork,
+  charcoal footer. Seat colours: available soft green, selected deep orange,
+  booked muted red, premium/ladies golden, disabled light grey.
 
 ### Backend (`backend/` — Node.js + Express)
 - **Database:** Node's built-in `node:sqlite` with automatic JSON-file
@@ -107,7 +111,7 @@ covered by an automated DOM test during development (36 checks).
 bus-booking/
   frontend/
     index.html   # BUS360 single-page app (all views)
-    style.css    # dark navy + electric blue, glassmorphism, 3D seat styles
+    style.css    # warm off-white/orange/charcoal theme, 3D seat styles
     data.js      # cities, operators, demo bus generator, seat maps, offers
     script.js    # search, filters, 3D/2D seats, booking, payment, admin
   backend/
