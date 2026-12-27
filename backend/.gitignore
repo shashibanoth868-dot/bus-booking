@@ -1,0 +1,9 @@
+node_modules/
+.env
+src/data/db.json
+src/data/*.sqlite
+src/data/*.sqlite-wal
+src/data/*.sqlite-shm
+src/data/*.sqlite-journal
+tests/test-db.json
+*.log

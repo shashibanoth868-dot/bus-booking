@@ -3,97 +3,328 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bus Booking — Book Your Journey</title>
+<title>BUS360 — Your Journey, Your Seat, Your Experience</title>
+<meta name="description" content="BUS360 bus booking platform for India: search buses, pick seats in 3D, book in minutes.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
   <div class="topbar-inner">
-    <div class="brand">Bus<span>Booking</span></div>
-    <nav>
-      <button class="nav-btn active" data-view="search">Search Buses</button>
-      <button class="nav-btn" data-view="bookings">My Bookings <span id="bookingCount" class="badge">0</span></button>
+    <button class="brand" data-nav="home" aria-label="BUS360 home">
+      <span class="brand-mark">360</span><span class="brand-text">BUS<em>360</em></span>
+    </button>
+    <nav class="main-nav" id="mainNav">
+      <button data-nav="home" class="nav-btn active">Home</button>
+      <button data-nav="search" class="nav-btn">Search Buses</button>
+      <button data-nav="routes" class="nav-btn">Popular Routes</button>
+      <button data-nav="offers" class="nav-btn">Offers</button>
+      <button data-nav="bookings" class="nav-btn">My Bookings <span id="bookingCount" class="badge">0</span></button>
+      <button data-nav="help" class="nav-btn">Help &amp; Support</button>
+      <button data-nav="admin" class="nav-btn">Admin</button>
     </nav>
+    <div class="auth-area">
+      <span id="userChip" class="user-chip" hidden></span>
+      <button id="loginBtn" class="btn ghost small" data-nav="auth">Login / Register</button>
+      <button id="logoutBtn" class="btn ghost small" hidden>Logout</button>
+      <button id="menuBtn" class="menu-btn" aria-label="Menu">☰</button>
+    </div>
   </div>
 </header>
 
-<main>
-  <section id="view-search" class="view active">
+<main id="app">
+  <section id="view-home" class="view active">
     <div class="hero">
-      <h1>Book bus tickets online</h1>
-      <p>Search routes, choose your seat, and book in seconds.</p>
-      <form id="searchForm" class="search-card">
-        <label>From
-          <select id="fromCity" required></select>
-        </label>
-        <button type="button" id="swapBtn" class="swap" title="Swap cities" aria-label="Swap cities">&#8646;</button>
-        <label>To
-          <select id="toCity" required></select>
-        </label>
-        <label>Date
+      <div class="hero-glow" aria-hidden="true"></div>
+      <p class="tagline">Your Journey, Your Seat, Your Experience.</p>
+      <h1>Where would you like to travel?</h1>
+      <form id="searchForm" class="search-card glass">
+        <div class="field grow">
+          <label for="fromCity">From</label>
+          <input id="fromCity" list="cityList" placeholder="Source city" autocomplete="off" required>
+        </div>
+        <button type="button" id="swapBtn" class="swap" title="Swap cities" aria-label="Swap cities">⇄</button>
+        <div class="field grow">
+          <label for="toCity">To</label>
+          <input id="toCity" list="cityList" placeholder="Destination city" autocomplete="off" required>
+        </div>
+        <datalist id="cityList"></datalist>
+        <div class="field">
+          <label for="travelDate">Journey Date</label>
           <input type="date" id="travelDate" required>
-        </label>
-        <button type="submit" class="primary">Search Buses</button>
+        </div>
+        <div class="field">
+          <label for="returnDate">Return Date <span class="muted">(optional)</span></label>
+          <input type="date" id="returnDate">
+        </div>
+        <div class="field small-field">
+          <label for="passengers">Passengers</label>
+          <select id="passengers">
+            <option>1</option><option>2</option><option>3</option><option>4</option>
+            <option>5</option><option>6</option>
+          </select>
+        </div>
+        <button type="submit" class="btn primary big">Search Buses</button>
       </form>
       <p id="searchError" class="error" hidden></p>
-      <div class="features">
-        <div class="feature"><h3>AC &amp; Sleeper Buses</h3><p>Comfortable buses on popular routes.</p></div>
-        <div class="feature"><h3>Live Seat Map</h3><p>See available seats and pick your favourite.</p></div>
-        <div class="feature"><h3>Instant Booking</h3><p>Get your booking ID immediately.</p></div>
+      <div id="recentWrap" class="recent" hidden>
+        <span>Recent searches:</span><span id="recentList"></span>
       </div>
+      <div class="hero-stats" id="heroStats"></div>
     </div>
 
-    <div id="resultsWrap" hidden>
-      <h2 id="resultsTitle"></h2>
-      <div id="results" class="results"></div>
+    <div class="section">
+      <h2>Popular destinations</h2>
+      <div id="destGrid" class="dest-grid"></div>
+    </div>
+    <div class="section">
+      <h2>Popular routes</h2>
+      <div id="routeGrid" class="route-grid"></div>
+    </div>
+    <div class="section">
+      <h2>Offers for you</h2>
+      <div id="offerGrid" class="offer-grid"></div>
+    </div>
+    <div class="section">
+      <h2>Featured operators</h2>
+      <div id="operatorGrid" class="operator-grid"></div>
+    </div>
+    <div class="section features">
+      <div class="feature glass"><h3>3D Seat Selection</h3><p>Rotate the bus interior and pick your exact berth or seat.</p></div>
+      <div class="feature glass"><h3>India-wide Routes</h3><p>Major cities across every state and union territory.</p></div>
+      <div class="feature glass"><h3>Instant Booking ID</h3><p>Boarding point, ticket and trip details in one place.</p></div>
     </div>
   </section>
 
+  <section id="view-search" class="view">
+    <div class="results-head">
+      <div>
+        <h2 id="resultsTitle">Search buses</h2>
+        <p id="resultsSub" class="muted"></p>
+      </div>
+      <button class="btn ghost" data-nav="home">Modify search</button>
+    </div>
+    <div class="results-layout">
+      <aside class="filters glass" id="filters">
+        <h3>Filters</h3>
+        <fieldset><legend>Bus type</legend>
+          <label><input type="checkbox" class="f-ac" value="ac"> AC</label>
+          <label><input type="checkbox" class="f-ac" value="nonac"> Non-AC</label>
+          <label><input type="checkbox" class="f-layout" value="sleeper"> Sleeper</label>
+          <label><input type="checkbox" class="f-layout" value="seater"> Seater</label>
+        </fieldset>
+        <fieldset><legend>Departure time</legend>
+          <label><input type="checkbox" class="f-time" value="morning"> Morning (5 AM–12 PM)</label>
+          <label><input type="checkbox" class="f-time" value="afternoon"> Afternoon (12–5 PM)</label>
+          <label><input type="checkbox" class="f-time" value="evening"> Evening (5–10 PM)</label>
+          <label><input type="checkbox" class="f-time" value="night"> Night (10 PM–5 AM)</label>
+        </fieldset>
+        <fieldset><legend>Max price <span id="priceVal"></span></legend>
+          <input type="range" id="fPrice" min="199" max="3000" step="50" value="3000">
+        </fieldset>
+        <fieldset><legend>Minimum rating</legend>
+          <select id="fRating"><option value="0">Any rating</option><option value="4">4.0+</option><option value="4.3">4.3+</option><option value="4.5">4.5+</option></select>
+        </fieldset>
+        <fieldset><legend>Operator</legend><div id="fOperators" class="op-list"></div></fieldset>
+        <button id="clearFilters" class="btn ghost small">Clear all filters</button>
+      </aside>
+      <div class="results-main">
+        <div class="sort-bar glass">
+          <span id="resultCount"></span>
+          <label>Sort by
+            <select id="sortBy">
+              <option value="departure">Departure time</option>
+              <option value="priceLow">Price: low to high</option>
+              <option value="priceHigh">Price: high to low</option>
+              <option value="duration">Duration</option>
+              <option value="rating">Rating</option>
+            </select>
+          </label>
+        </div>
+        <div id="results" class="results"></div>
+        <p id="noResults" class="empty" hidden>No buses match. Try clearing filters or another date/city pair.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-routes" class="view">
+    <h2>Popular Routes</h2>
+    <p class="muted">Tap a route to search buses for tomorrow.</p>
+    <div id="routeGrid2" class="route-grid"></div>
+    <h2 class="mt">All supported cities</h2>
+    <input id="citySearch" class="search-input" placeholder="Search city or state…">
+    <div id="cityGrid" class="city-grid"></div>
+  </section>
+
+  <section id="view-offers" class="view">
+    <h2>Offers</h2>
+    <p class="muted">Apply a code on the payment step. Demo offers for this project build.</p>
+    <div id="offerGrid2" class="offer-grid"></div>
+  </section>
+
+  <section id="view-help" class="view">
+    <h2>Help &amp; Support</h2>
+    <div class="glass card-pad">
+      <p><strong>Email:</strong> support@bus360.example &nbsp;·&nbsp; <strong>Helpline (demo):</strong> 1800-360-360</p>
+      <p class="muted">BUS360 is a project build running on demo data and demo payments. For a real journey, confirm details with the bus operator.</p>
+    </div>
+    <div id="faqList" class="faq-list"></div>
+  </section>
+
   <section id="view-seats" class="view">
-    <button class="back" id="backToResults">&larr; Back to buses</button>
+    <button class="btn ghost small" id="backToResults">← Back to buses</button>
     <h2 id="seatTitle"></h2>
+    <p id="seatSub" class="muted"></p>
     <div class="seat-layout">
-      <div class="bus-map card">
-        <div class="bus-front"><span>Front</span><span class="driver">Driver</span></div>
-        <div id="seatGrid" class="seat-grid"></div>
+      <div class="glass card-pad">
+        <div class="seat-toolbar">
+          <div class="toggle-group" role="group" aria-label="Seat view mode">
+            <button id="mode3d" class="toggle active">3D Interior</button>
+            <button id="mode2d" class="toggle">2D Map</button>
+          </div>
+          <div class="toggle-group" id="deckToggle" hidden>
+            <button data-deck="Lower" class="toggle active">Lower berth</button>
+            <button data-deck="Upper" class="toggle">Upper berth</button>
+          </div>
+        </div>
+        <div id="bus3dWrap" class="bus3d-wrap">
+          <div id="bus3d" class="bus3d"></div>
+          <p class="hint">Drag to rotate · tap a seat to select</p>
+        </div>
+        <div id="bus2dWrap" hidden>
+          <div class="bus-front"><span>Front</span><span class="driver">◉ Driver</span></div>
+          <div id="seatGrid" class="seat-grid"></div>
+        </div>
         <div class="legend">
-          <span><i class="seat available"></i> Available</span>
-          <span><i class="seat selected"></i> Selected</span>
-          <span><i class="seat booked"></i> Booked</span>
+          <span><i class="seat-swatch available"></i> Available</span>
+          <span><i class="seat-swatch selected"></i> Selected</span>
+          <span><i class="seat-swatch booked"></i> Booked</span>
+          <span><i class="seat-swatch ladies"></i> Ladies</span>
         </div>
       </div>
-      <form id="bookingForm" class="card booking-form">
+
+      <form id="bookingForm" class="glass card-pad booking-form" novalidate>
+        <h3>Boarding &amp; dropping</h3>
+        <label>Boarding point <select id="boardingPoint" required></select></label>
+        <label>Dropping point <select id="droppingPoint" required></select></label>
         <h3>Passenger details</h3>
-        <label>Full name <input id="pName" required placeholder="e.g. Banoth Shashikanth"></label>
-        <label>Phone <input id="pPhone" required inputmode="tel" placeholder="10-digit mobile number"></label>
+        <div id="passengerFields"></div>
+        <label>Phone <input id="pPhone" inputmode="tel" placeholder="10-digit mobile number" required></label>
         <label>Email <input id="pEmail" type="email" placeholder="you@example.com"></label>
         <div class="summary">
           <div><span>Selected seats</span><strong id="selSeats">None</strong></div>
-          <div><span>Total fare</span><strong id="totalFare">&#8377;0</strong></div>
+          <div><span>Total fare</span><strong id="totalFare">₹0</strong></div>
         </div>
         <p id="bookingError" class="error" hidden></p>
-        <button type="submit" class="primary big">Confirm Booking</button>
+        <button type="submit" class="btn primary big">Proceed to Payment</button>
       </form>
+    </div>
+  </section>
+
+  <section id="view-payment" class="view">
+    <button class="btn ghost small" id="backToSeats">← Back to seats</button>
+    <h2>Payment</h2>
+    <div class="pay-layout">
+      <div class="glass card-pad">
+        <h3>Payment method</h3>
+        <p class="demo-note">Demo payment — no real money moves, and no card details are collected or stored.</p>
+        <div class="pay-methods" id="payMethods">
+          <label><input type="radio" name="payMethod" value="upi" checked> UPI</label>
+          <label><input type="radio" name="payMethod" value="card"> Card</label>
+          <label><input type="radio" name="payMethod" value="netbanking"> Net Banking</label>
+          <label><input type="radio" name="payMethod" value="wallet"> Wallet</label>
+        </div>
+        <div id="payDetail" class="pay-detail"></div>
+        <h3 class="mt">Offer code</h3>
+        <div class="offer-apply">
+          <input id="offerCode" placeholder="e.g. BUS360FIRST">
+          <button type="button" class="btn ghost" id="applyOffer">Apply</button>
+        </div>
+        <p id="offerMsg" class="muted"></p>
+      </div>
+      <div class="glass card-pad">
+        <h3>Fare summary</h3>
+        <div id="fareSummary" class="summary"></div>
+        <p id="payError" class="error" hidden></p>
+        <button id="payBtn" class="btn primary big">Pay (Demo)</button>
+      </div>
     </div>
   </section>
 
   <section id="view-success" class="view">
-    <div class="card success">
-      <div class="tick">&#10003;</div>
+    <div class="glass card-pad success">
+      <div class="tick">✓</div>
       <h2>Booking confirmed</h2>
       <div id="ticket"></div>
-      <button class="primary" id="goBookings">View My Bookings</button>
+      <div class="row-gap">
+        <button class="btn primary" id="goBookings">View My Bookings</button>
+        <button class="btn ghost" id="printTicket">Download / Print Ticket</button>
+        <button class="btn ghost" data-nav="home">Book another trip</button>
+      </div>
     </div>
   </section>
 
   <section id="view-bookings" class="view">
     <h2>My Bookings</h2>
     <div id="myBookings" class="results"></div>
-    <p id="noBookings" class="muted" hidden>No bookings yet. Search for a bus and book your first trip.</p>
+    <p id="noBookings" class="empty" hidden>No bookings yet. Search for a bus and book your first trip.</p>
+  </section>
+
+  <section id="view-auth" class="view">
+    <div class="auth-card glass card-pad">
+      <h2 id="authTitle">Login to BUS360</h2>
+      <p class="muted">Demo account stored only in your browser (or the local backend when running).</p>
+      <form id="authForm" novalidate>
+        <label id="authNameWrap" hidden>Full name <input id="authName" placeholder="Your name"></label>
+        <label>Email <input id="authEmail" type="email" placeholder="you@example.com" required></label>
+        <label>Password <input id="authPassword" type="password" placeholder="Minimum 6 characters" required></label>
+        <p id="authError" class="error" hidden></p>
+        <button type="submit" class="btn primary big" id="authSubmit">Login</button>
+      </form>
+      <p class="muted center"><button class="link-btn" id="authToggle">New here? Create an account</button></p>
+    </div>
+  </section>
+
+  <section id="view-admin" class="view">
+    <h2>Admin Dashboard <span class="demo-tag">demo</span></h2>
+    <p class="muted">Demo admin — data shown is from this browser / local backend. No real operations data.</p>
+    <div id="adminStats" class="stat-grid"></div>
+    <div class="admin-grid">
+      <div class="glass card-pad">
+        <h3>Revenue (demo bookings)</h3>
+        <canvas id="revenueChart" width="520" height="220"></canvas>
+      </div>
+      <div class="glass card-pad">
+        <h3>Add a bus</h3>
+        <form id="adminBusForm">
+          <label>Operator <input id="abOperator" required placeholder="e.g. Orange Travels"></label>
+          <label>From <input id="abFrom" list="cityList" required></label>
+          <label>To <input id="abTo" list="cityList" required></label>
+          <label>Category
+            <select id="abCategory">
+              <option>AC Sleeper</option><option>Non-AC Sleeper</option>
+              <option>Volvo AC Semi-Sleeper</option><option>AC Seater</option><option>Non-AC Seater</option>
+            </select></label>
+          <label>Departure <input id="abDep" type="time" value="21:00" required></label>
+          <label>Price (₹) <input id="abPrice" type="number" min="99" value="999" required></label>
+          <button class="btn primary" type="submit">Add Bus</button>
+          <p id="adminBusMsg" class="muted"></p>
+        </form>
+      </div>
+    </div>
+    <h3 class="mt">All bookings</h3>
+    <div id="adminBookings" class="results"></div>
+    <h3 class="mt">Buses (first 30)</h3>
+    <div id="adminBuses" class="results"></div>
   </section>
 </main>
 
-<footer>Bus Booking &middot; Built by Banoth Shashikanth &middot; Data saved in your browser</footer>
+<footer>
+  <p><strong>BUS360</strong> · Your Journey, Your Seat, Your Experience.</p>
+  <p class="muted">Built by Banoth Shashikanth · Demo data &amp; demo payments · Bookings saved in your browser</p>
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+<script src="data.js"></script>
 <script src="script.js"></script>
 </body>
 </html>

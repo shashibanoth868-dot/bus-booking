@@ -1,30 +1,186 @@
-// Simple smoke test: starts the app on a random port and checks key flows.
-process.env.DB_PATH = require('path').join(__dirname, 'test-db.json');
+// BUS360 smoke/integration test: starts the app on a random port against a
+// throwaway temp database (never the real seed DB) and checks key flows.
 const fs = require('fs');
-try { fs.unlinkSync(process.env.DB_PATH); } catch {}
+const os = require('os');
+const path = require('path');
+process.env.DB_PATH = path.join(os.tmpdir(), `bus360-test-${process.pid}.sqlite`);
+process.env.ADMIN_TOKEN = 'test-admin-token';
+for (const suffix of ['', '-wal', '-shm', '-journal']) {
+  try { fs.unlinkSync(process.env.DB_PATH + suffix); } catch {}
+}
 const app = require('../src/app');
+const db = require('../src/data/db');
+
+let passed = 0; let failed = 0;
+const check = (name, cond, extra = '') => {
+  console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${cond ? '' : ` ${extra}`}`);
+  if (cond) passed += 1; else { failed += 1; process.exitCode = 1; }
+};
 
 async function main() {
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
-  const check = (name, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}`); if (!cond) process.exitCode = 1; };
+  const call = async (method, url, { body, token, admin } = {}) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (admin) headers['x-admin-token'] = admin;
+    const r = await fetch(base + url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    let data = null;
+    try { data = await r.json(); } catch {}
+    return { status: r.status, data, headers: r.headers };
+  };
   try {
-    let r = await fetch(`${base}/health`); check('health', r.status === 200);
-    r = await fetch(`${base}/api/buses?from=Hyderabad&to=Varanasi`);
-    let data = await r.json(); check('search buses', r.status === 200 && data.count === 1);
-    r = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Test User', email: 'test@example.com', password: 'secret123' }) });
-    data = await r.json(); check('register', r.status === 201 && !!data.token);
-    const token = data.token;
-    r = await fetch(`${base}/api/bookings`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ busId: 'bus-1', date: '2027-01-05', seatNumbers: [1, 2] }) });
-    data = await r.json(); check('create booking', r.status === 201 && data.booking.totalPrice === 2998);
-    const bookingId = data.booking.id;
-    r = await fetch(`${base}/api/bookings`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ busId: 'bus-1', date: '2027-01-05', seatNumbers: [1] }) });
-    check('double-book blocked', r.status === 409);
-    r = await fetch(`${base}/api/bookings/${bookingId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    check('cancel booking', r.status === 200);
+    check('database is sqlite', db.kind === 'sqlite', db.kind);
+
+    let r = await call('GET', '/api/health');
+    check('GET /api/health', r.status === 200 && r.data.status === 'ok' && r.data.counts.buses >= 200, JSON.stringify(r.data));
+    r = await call('GET', '/health');
+    check('legacy GET /health', r.status === 200);
+    check('CORS header present', r.headers.get('access-control-allow-origin') === '*');
+
+    r = await call('GET', '/api/cities?q=hyd');
+    check('cities search hyd -> Hyderabad', r.status === 200 && r.data.cities.some((c) => c.name === 'Hyderabad'));
+    r = await call('GET', '/api/cities?q=bangalore');
+    check('cities alias bangalore -> Bengaluru', r.data.cities.some((c) => c.name === 'Bengaluru'));
+    r = await call('GET', '/api/cities');
+    check('cities count >= 80', r.data.count >= 80, `count=${r.data.count}`);
+    r = await call('GET', '/api/operators');
+    check('operators count >= 15', r.data.count >= 15, `count=${r.data.count}`);
+    r = await call('GET', '/api/offers');
+    check('offers listed', r.status === 200 && r.data.count >= 5);
+
+    r = await call('GET', '/api/buses?from=Hyderabad&to=Bangalore&date=2027-01-05');
+    check('bus search Hyd->Bangalore(alias)', r.status === 200 && r.data.count >= 5, `count=${r.data && r.data.count}`);
+    const firstBus = r.data.buses[0];
+    check('bus fields', !!(firstBus.operator && firstBus.departureTime && firstBus.price > 0 && firstBus.category && firstBus.boardingPoints.length));
+    r = await call('GET', '/api/buses?from=Hyderabad&to=Varanasi');
+    check('legacy search Hyd->Varanasi', r.status === 200 && r.data.count >= 1);
+
+    r = await call('GET', '/api/buses?from=Hyderabad&to=Bengaluru&ac=true&sort=price');
+    check('filter ac=true + sort price', r.data.buses.every((b) => b.ac) &&
+      r.data.buses.every((b, i, a) => i === 0 || a[i - 1].price <= b.price));
+    r = await call('GET', '/api/buses?from=Hyderabad&to=Bengaluru&type=sleeper&maxPrice=2000&minRating=3.5&sort=rating');
+    check('filter type/maxPrice/minRating + sort rating', r.data.buses.length > 0 &&
+      r.data.buses.every((b) => /sleeper/i.test(b.category) && b.price <= 2000 && b.rating >= 3.5) &&
+      r.data.buses.every((b, i, a) => i === 0 || a[i - 1].rating >= b.rating));
+    r = await call('GET', '/api/buses?from=Hyderabad&to=Bengaluru&ac=false');
+    check('filter ac=false (boolean round-trip)', r.data.buses.length > 0 &&
+      r.data.buses.every((b) => b.ac === false && b.category.startsWith('Non-AC')));
+    r = await call('GET', '/api/buses?sort=duration');
+    check('sort duration', r.data.buses.every((b, i, a) => i === 0 || a[i - 1].durationMinutes <= b.durationMinutes));
+    r = await call('GET', '/api/buses?sort=departure&operator=VRL');
+    check('filter operator', r.data.count > 0 && r.data.buses.every((b) => b.operator.includes('VRL')));
+    r = await call('GET', '/api/buses?date=not-a-date');
+    check('invalid date rejected', r.status === 400);
+    r = await call('GET', '/api/buses?sort=bogus');
+    check('invalid sort rejected', r.status === 400);
+
+    r = await call('GET', `/api/buses/${firstBus.id}?date=2027-01-05`);
+    check('bus detail seat map + points', r.status === 200 &&
+      r.data.bus.seatMap.length === r.data.bus.totalSeats &&
+      r.data.bus.boardingPoints.length >= 1 && r.data.bus.droppingPoints.length >= 1 &&
+      r.data.bus.availableSeats === r.data.bus.totalSeats);
+    r = await call('GET', `/api/buses/${firstBus.id}/seats?date=2027-01-05`);
+    check('legacy seats endpoint', r.status === 200 && r.data.seats.length === firstBus.totalSeats);
+    r = await call('GET', '/api/buses/nope');
+    check('unknown bus 404', r.status === 404);
+
+    r = await call('POST', '/api/auth/register', { body: { name: 'Test User', email: 'test@example.com', password: 'secret123', phone: '9876543210' } });
+    check('register', r.status === 201 && !!r.data.token, JSON.stringify(r.data));
+    const token = r.data.token;
+    r = await call('POST', '/api/auth/register', { body: { name: 'Dup', email: 'test@example.com', password: 'secret123' } });
+    check('duplicate email 409', r.status === 409);
+    r = await call('POST', '/api/auth/login', { body: { email: 'test@example.com', password: 'wrong-pass' } });
+    check('login wrong password 401', r.status === 401);
+    r = await call('POST', '/api/auth/login', { body: { email: 'test@example.com', password: 'secret123' } });
+    check('login', r.status === 200 && !!r.data.token);
+    const token2 = r.data.token;
+    r = await call('GET', '/api/auth/me', { token: token2 });
+    check('GET /api/auth/me', r.status === 200 && r.data.user.email === 'test@example.com');
+    r = await call('GET', '/api/auth/me');
+    check('me without token 401', r.status === 401);
+
+    const boarding = firstBus.boardingPoints[0].name;
+    r = await call('POST', '/api/bookings', {
+      token: token2,
+      body: {
+        busId: firstBus.id, date: '2027-01-05', seatNumbers: [1, 2], boardingPoint: boarding,
+        passengers: [{ name: 'Test User', age: 20, gender: 'M', seatNumber: 1 }, { name: 'Friend', age: 21, seatNumber: 2 }],
+      },
+    });
+    check('create booking', r.status === 201 && r.data.booking.totalPrice === firstBus.price * 2, JSON.stringify(r.data));
+    check('PNR-style id', /^BUS360[A-Z0-9]{6}$/.test(r.data.booking.id), r.data.booking.id);
+    const bookingId = r.data.booking.id;
+
+    r = await call('POST', '/api/bookings', { token: token2, body: { busId: firstBus.id, date: '2027-01-05', seatNumbers: [1] } });
+    check('double-book blocked 409', r.status === 409 && r.data.conflictSeats.includes(1));
+    r = await call('GET', `/api/buses/${firstBus.id}?date=2027-01-05`);
+    check('seat map shows booked seats', r.data.bus.seatMap.filter((s) => s.status === 'booked').length === 2 &&
+      r.data.bus.availableSeats === firstBus.totalSeats - 2);
+
+    r = await call('POST', '/api/bookings', { body: { busId: firstBus.id, date: '2027-01-05', seats: [3], passengerName: 'Guest', phone: '9000000001' } });
+    check('guest booking with phone', r.status === 201, JSON.stringify(r.data));
+    const guestBookingId = r.data.booking.id;
+    r = await call('POST', '/api/bookings', { body: { busId: firstBus.id, date: '2027-01-05', seatNumbers: [4] } });
+    check('guest booking without phone 400', r.status === 400);
+    r = await call('GET', '/api/bookings?phone=9000000001');
+    check('list bookings by phone', r.status === 200 && r.data.bookings.some((b) => b.id === guestBookingId));
+    r = await call('GET', '/api/bookings', { token: token2 });
+    check('list my bookings', r.status === 200 && r.data.bookings.some((b) => b.id === bookingId));
+    r = await call('GET', `/api/bookings/${bookingId}`, { token: token2 });
+    check('get booking by id', r.status === 200 && r.data.booking.pnr === bookingId);
+
+    r = await call('POST', '/api/payments/demo', { token: token2, body: { bookingId, amount: firstBus.price * 2, method: 'upi' } });
+    check('demo payment upi', r.status === 201 && r.data.status === 'success' && r.data.demo === true && !!r.data.transactionId, JSON.stringify(r.data));
+    r = await call('GET', `/api/bookings/${bookingId}`, { token: token2 });
+    check('booking marked paid', r.data.booking.paymentStatus === 'paid');
+    r = await call('POST', '/api/payments/demo', { body: { amount: 500, method: 'card', cardNumber: '4111111111111111', cvv: '123' } });
+    check('card number rejected', r.status === 400, `status=${r.status}`);
+    r = await call('POST', '/api/payments/demo', { body: { amount: 500, method: 'bitcoin' } });
+    check('invalid payment method 400', r.status === 400);
+
+    r = await call('POST', `/api/bookings/${guestBookingId}/cancel`, { body: { phone: '9000000001' } });
+    check('cancel booking (POST)', r.status === 200 && r.data.booking.status === 'cancelled');
+    r = await call('POST', '/api/bookings', { body: { busId: firstBus.id, date: '2027-01-05', seatNumbers: [3], phone: '9000000002', passengerName: 'Again' } });
+    check('cancelled seat can be rebooked', r.status === 201);
+    const rebookedId = r.data.booking.id;
+    r = await call('DELETE', `/api/bookings/${rebookedId}?phone=9000000002`);
+    check('cancel booking (legacy DELETE)', r.status === 200);
+
+    r = await call('GET', '/api/admin/stats');
+    check('admin without token 401', r.status === 401);
+    r = await call('GET', '/api/admin/stats', { admin: 'test-admin-token' });
+    check('admin stats', r.status === 200 && r.data.stats.buses >= 200 && r.data.stats.cities >= 80 && r.data.stats.revenue === firstBus.price * 2, JSON.stringify(r.data));
+    r = await call('GET', '/api/admin/bookings', { admin: 'test-admin-token' });
+    check('admin bookings', r.status === 200 && r.data.count >= 3);
+    r = await call('POST', '/api/admin/buses', {
+      admin: 'test-admin-token',
+      body: { operator: 'Orange Travels', from: 'Hyderabad', to: 'Vijayawada', departureTime: '06:00', arrivalTime: '11:30', price: 599, category: 'AC Seater', totalSeats: 40 },
+    });
+    check('admin add bus', r.status === 201 && !!r.data.bus.id, JSON.stringify(r.data));
+    const newBusId = r.data.bus.id;
+    r = await call('PUT', `/api/admin/buses/${newBusId}`, { admin: 'test-admin-token', body: { price: 649 } });
+    check('admin update bus', r.status === 200 && r.data.bus.price === 649);
+    r = await call('DELETE', `/api/admin/buses/${newBusId}`, { admin: 'test-admin-token' });
+    check('admin delete bus', r.status === 200);
+    r = await call('GET', `/api/buses/${newBusId}`);
+    check('deleted bus 404', r.status === 404);
+
+    // JSON fallback: a fresh process with a .json DB_PATH must seed + serve.
+    const { execFileSync } = require('child_process');
+    const jsonDb = path.join(os.tmpdir(), `bus360-test-${process.pid}.json`);
+    try { fs.unlinkSync(jsonDb); } catch {}
+    const out = execFileSync(process.execPath, ['-e',
+      "const db=require('./src/data/db'); console.log(db.kind, db.count('cities'), db.count('buses'));",
+    ], { cwd: path.join(__dirname, '..'), env: { ...process.env, DB_PATH: jsonDb }, encoding: 'utf8' });
+    check('JSON fallback seeds', /^json \d+ \d+/.test(out.trim()), out.trim());
+    try { fs.unlinkSync(jsonDb); } catch {}
   } finally {
     server.close();
-    try { fs.unlinkSync(process.env.DB_PATH); } catch {}
+    for (const suffix of ['', '-wal', '-shm', '-journal']) {
+      try { fs.unlinkSync(process.env.DB_PATH + suffix); } catch {}
+    }
   }
+  console.log(`\n${passed} passed, ${failed} failed`);
 }
-main();
+main().catch((err) => { console.error(err); process.exitCode = 1; });

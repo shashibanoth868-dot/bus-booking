@@ -1,94 +1,128 @@
-# Bus Booking
+# BUS360 — Bus Booking Platform for India
 
-A bus ticket booking project with a **separate backend and frontend** structure.
+**Your Journey, Your Seat, Your Experience.**
 
-## Project Structure
+A complete bus booking platform inspired by RedBus, built as a full-stack
+project: a premium dark-navy / electric-blue frontend with an interactive 3D
+bus interior for seat selection, plus a Node.js + Express REST API with a
+SQLite database.
 
-```text
-bus-booking/
-  backend/    # Node.js + Express REST API (ready)
-    src/
-      server.js          # entry point
-      app.js             # Express app + routes wiring
-      routes/            # auth, buses, bookings
-      middleware/auth.js # password hashing + token auth
-      data/store.js      # JSON storage + seed buses
-    tests/smoke.test.js  # end-to-end smoke test
-    package.json
-    .env.example
-  frontend/   # Frontend UI (planned, see frontend/README.md)
-  README.md
-```
+- **Live frontend:** https://shashibanoth868-dot.github.io/bus-booking/frontend/
+- **Repository:** https://github.com/shashibanoth868-dot/bus-booking
+- Built by **Banoth Shashikanth** — CSE 2nd year, IIT BHU.
 
-## Backend
+> **Honest scope:** BUS360 runs on realistic **demo data** (operators, routes,
+> times, prices, seat availability) and a **demo payment flow**. It is not
+> connected to live operator inventory and no real money moves. No card
+> details are ever collected or stored.
 
-REST API built with **Node.js + Express**:
+## Features
 
-- Search buses by source, destination and date
-- Seat availability per bus and date
-- User register / login (passwords hashed with Node `crypto` scrypt, Bearer token auth)
-- Create, list, view and cancel bookings
-- Double-booking protection for the same seat, bus and date
-- Input validation and consistent JSON error responses
-- JSON file storage (no database setup needed to run locally)
+### Frontend (`frontend/` — works standalone, no build step)
+- **Homepage** — hero search (From / To / Journey Date / Return Date /
+  Passengers), swap cities, city autocomplete, recent searches, popular
+  destinations, popular routes, offers, featured operators.
+- **India-wide data** — 106 cities across 34 states/UTs, 18 operators,
+  250 demo buses on 63 routes (AC Sleeper, Non-AC Sleeper, Volvo AC
+  Semi-Sleeper, AC Seater, Non-AC Seater).
+- **Filters & sorting** — AC/Non-AC, sleeper/seater, departure time band,
+  max price, minimum rating, operator; sort by departure, price, duration,
+  rating.
+- **Interactive 3D bus interior** — drag to rotate (mouse + touch), clickable
+  berths/seats with lower/upper decks for sleepers, available / selected /
+  booked / ladies seat states, per-seat fare; clean 2D seat-map toggle.
+- **Booking flow** — boarding & dropping point selection with times,
+  per-passenger details with validation (name, age, gender, Indian mobile),
+  fare breakdown, offer codes.
+- **Demo payment** — UPI / Card (disabled in demo, no card data) /
+  Net Banking / Wallet method selection with a mock processing flow.
+- **Confirmation** — PNR-style booking ID (`BUS360XXXXXX`), ticket view,
+  print/download ticket.
+- **My Bookings** — history in `localStorage`, view ticket, cancel booking
+  (seats are released).
+- **Login / Register** — demo account in the browser; syncs to the backend
+  when it is running.
+- **Admin dashboard (demo)** — revenue/bookings/seats stats, revenue chart,
+  all bookings, add/edit/delete custom buses.
+- **Help & Support** — FAQ and support details.
+- Fully responsive (mobile / tablet / desktop), glassmorphism, animations.
 
-### How to Run Backend
+### Backend (`backend/` — Node.js + Express)
+- **Database:** Node's built-in `node:sqlite` with automatic JSON-file
+  fallback. Tables: users, cities, operators, buses, bookings, payments,
+  offers. Seeded deterministically: 88 cities, 15 operators, 320 buses.
+- **Auth:** register/login with scrypt password hashing + Bearer tokens.
+- **Bookings:** create (double-booking protection per bus+date+seat),
+  list, view, cancel; PNR-style IDs; server-computed fares.
+- **Payments:** `POST /api/payments/demo` mock flow that rejects card
+  numbers/CVV; `src/payments/gateway.js` is structured for a Razorpay-style
+  gateway via `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` env keys.
+- **Admin API:** stats, bookings, add/update/delete buses, guarded by a
+  demo `x-admin-token` header (env `ADMIN_TOKEN`).
+- CORS enabled so the GitHub Pages frontend can call a locally running API.
 
+#### API endpoints
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Health check |
+| GET | `/api/cities?q=` | City search/autocomplete |
+| GET | `/api/operators`, `/api/offers` | Operators, offers |
+| GET | `/api/buses?from=&to=&date=&ac=&type=&operator=&maxPrice=&minRating=&sort=` | Search + filter + sort |
+| GET | `/api/buses/:id?date=` | Bus detail, boarding/dropping, seat map |
+| POST | `/api/auth/register`, `/api/auth/login` | Auth |
+| GET | `/api/auth/me` | Current user |
+| POST/GET | `/api/bookings` | Create / list bookings |
+| GET | `/api/bookings/:id` | Booking detail |
+| POST | `/api/bookings/:id/cancel` | Cancel booking |
+| POST | `/api/payments/demo` | Demo payment |
+| GET | `/api/admin/stats`, `/api/admin/bookings` | Admin data |
+| POST/PUT/DELETE | `/api/admin/buses[/:id]` | Manage buses |
+
+## Run it
+
+### Frontend only (easiest)
+Open `frontend/index.html` in Chrome, or visit the live site above.
+Bookings are saved in your browser.
+
+### Full stack (frontend + backend)
 ```bash
 cd backend
 npm install
-npm start
-# API runs on http://localhost:3000
+npm start          # API on http://localhost:3000
 ```
+Then open `frontend/index.html` (or serve the folder). The frontend detects
+the local API automatically and syncs bookings/payments/auth to it;
+without the backend it runs fully on `localStorage`.
 
-For auto-restart while developing: `npm run dev`
-Run the smoke test: `npm test`
-
-Copy `backend/.env.example` to `backend/.env` if you want to change the port.
-
-### API Endpoints
-
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| GET | `/health` | No | Health check |
-| GET | `/api/buses?from=Hyderabad&to=Varanasi&date=2027-01-05` | No | Search buses |
-| GET | `/api/buses/:id` | No | Bus details |
-| GET | `/api/buses/:id/seats?date=2027-01-05` | No | Seat map for a date |
-| POST | `/api/auth/register` | No | Register `{name, email, password}` |
-| POST | `/api/auth/login` | No | Login `{email, password}` |
-| GET | `/api/auth/me` | Bearer | Current user |
-| POST | `/api/bookings` | Bearer | Book `{busId, date, seatNumbers}` |
-| GET | `/api/bookings` | Bearer | My bookings |
-| GET | `/api/bookings/:id` | Bearer | Booking details |
-| DELETE | `/api/bookings/:id` | Bearer | Cancel booking |
-
-### Example
-
+### Tests
 ```bash
-curl "http://localhost:3000/api/buses?from=Hyderabad&to=Varanasi"
+cd backend && npm test    # 52 API smoke tests
+```
+The frontend booking flow (search → filter → 3D seat select → boarding →
+passengers → offer → demo payment → ticket → cancel → auth → admin) is
+covered by an automated DOM test during development (36 checks).
 
-curl -X POST http://localhost:3000/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Shashi","email":"shashi@example.com","password":"secret123"}'
-
-curl -X POST http://localhost:3000/api/bookings \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <token>" \
-  -d '{"busId":"bus-1","date":"2027-01-05","seatNumbers":[1,2]}'
+## Project structure
+```text
+bus-booking/
+  frontend/
+    index.html   # BUS360 single-page app (all views)
+    style.css    # dark navy + electric blue, glassmorphism, 3D seat styles
+    data.js      # cities, operators, demo bus generator, seat maps, offers
+    script.js    # search, filters, 3D/2D seats, booking, payment, admin
+  backend/
+    src/
+      server.js / app.js
+      routes/    # catalog, buses, bookings, auth, payments, admin
+      data/      # seed.js (demo data), db.js (SQLite + JSON fallback)
+      payments/  # gateway.js (Razorpay-ready, demo by default)
+      middleware/auth.js
+    tests/smoke.test.js
 ```
 
-## Frontend
-
-Planned UI in [`frontend/`](frontend/README.md) — search, seat selection, login and my-bookings pages connecting to the backend API.
-
-## Future Improvements
-
-- Build the frontend UI
-- Move storage to MongoDB/PostgreSQL
-- JWT auth with expiry and refresh tokens
-- Payment integration and email ticket confirmation
-- Admin APIs to add/update buses
-
-## Author
-
-Banoth Shashikanth — CSE 2nd year, IIT BHU
+## Limitations / next steps
+- Demo inventory only — connect a real operator/GDS API for live seats.
+- Demo payments only — wire Razorpay live keys + webhooks for real payments.
+- Backend is not deployed publicly (GitHub Pages serves the frontend only);
+  deploy `backend/` to Render/Railway/a VPS and set the frontend API base.
+- Admin auth is a demo token; add real admin accounts before production.

@@ -1,29 +1,26 @@
-# Bus Booking Website
+# BUS360 Frontend
 
-A complete bus booking website in one folder. **No server, no installation needed.**
+**Your Journey, Your Seat, Your Experience.**
 
-## How to use (Chrome)
-1. Download / unzip this folder.
-2. Open the folder and double-click **`index.html`** — it opens in Chrome.
-3. Search buses (From → To → Date), select seats, enter passenger details, confirm booking.
-4. See or cancel your bookings under **My Bookings**.
-
-Your bookings are saved in the browser (localStorage), so they stay even after closing Chrome.
-
-## Files
-- `index.html` — page structure
-- `style.css` — clean professional design — light background, neat cards, simple seat map, responsive
-- `script.js` — bus data, search, seat selection, booking logic
-
-## Features
-- Bus search by route and date with 36 sample buses across 20 cities (Hyderabad, Varanasi, Bengaluru, Chennai, Mumbai, Delhi, Tirupati, Lucknow, etc.)
-- Visual seat map with available / selected / booked seats
-- Booking form with phone validation and fare calculation
-- Ticket confirmation with Booking ID
-- My Bookings list with cancel option
+Premium dark-navy / electric-blue bus booking UI with an interactive 3D bus
+interior. **No server or installation needed** — open `index.html` in Chrome.
 
 Live site: https://shashibanoth868-dot.github.io/bus-booking/frontend/
 
-Backend API is in the `backend/` folder of the [bus-booking](https://github.com/shashibanoth868-dot/bus-booking) repository.
+## Features
+- Hero search with city autocomplete (106 cities), swap, dates, passengers,
+  recent searches, popular destinations/routes, offers, featured operators
+- 250 demo buses on 63 routes; filters (AC, sleeper/seater, time, price,
+  rating, operator) and sorting
+- 3D rotatable seat selection (lower/upper berths, ladies seats) + 2D map
+- Boarding/dropping points, passenger validation, offer codes
+- Demo payment (UPI/netbanking/wallet; card disabled, no card data collected)
+- PNR-style booking ID, printable ticket, My Bookings with cancel
+- Login/Register (demo), Admin dashboard (demo), Help & FAQ
+- Responsive mobile/tablet/desktop; bookings saved in `localStorage`
+
+Demo data only — not live operator inventory, no real payments.
+Backend API is in `../backend/`; when it runs on `http://localhost:3000`
+the frontend syncs bookings/payments/auth to it automatically.
 
 Built by Banoth Shashikanth — CSE 2nd year, IIT BHU.
