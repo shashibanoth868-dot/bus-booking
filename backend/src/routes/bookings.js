@@ -26,8 +26,49 @@ function pointName(point, validPoints, label, res) {
 }
 
 function enrich(booking) {
-  const bus = db.getById('buses', booking.busId);
-  return { ...booking, bus: bus || null };
+  const bus = booking.busId ? db.getById('buses', booking.busId) : null;
+  return { ...booking, type: booking.type || 'bus', bus: bus || null };
+}
+
+
+// Travel bookings (flight/train/hotel/metro) + frontend-shaped bus bookings.
+// Server validates phone/date/total/passengers; inventory is demo until
+// provider keys are configured. Idempotent on client-supplied id.
+function createTravelBooking(req, res, body) {
+  const type = ['flight', 'train', 'hotel', 'metro', 'bus'].includes(body.type) ? body.type : null;
+  if (!type) return res.status(400).json({ error: 'type must be bus, flight, train, hotel or metro' });
+  if (!body.date || !isValidDate(body.date)) return res.status(400).json({ error: 'date must be a valid YYYY-MM-DD date' });
+  const total = Number(body.total);
+  if (!Number.isFinite(total) || total <= 0) return res.status(400).json({ error: 'total must be a positive number' });
+  const phone = body.phone || (req.user && req.user.phone) || null;
+  if (!phone || !/^[6-9]\d{9}$/.test(String(phone).replace(/\s/g, ''))) {
+    return res.status(400).json({ error: 'valid 10-digit Indian phone is required' });
+  }
+  const passengers = Array.isArray(body.passengers) ? body.passengers : [];
+  if (!passengers.length || passengers.some((x) => !x || !x.name)) {
+    return res.status(400).json({ error: 'passengers with names are required' });
+  }
+  const id = body.id && /^[A-Za-z0-9-]{6,40}$/.test(body.id) ? body.id : makePnr();
+  const existing = db.getById('bookings', id);
+  if (existing) return res.status(200).json({ booking: existing, duplicate: true });
+  const booking = db.insert('bookings', {
+    id, pnr: id, type, itemId: body.itemId || body.busId || null,
+    userId: req.user ? req.user.id : null,
+    busId: type === 'bus' ? (body.busId || null) : null,
+    date: body.date, seatNumbers: [], seats: body.seats || [],
+    passengers, passengerName: passengers[0].name,
+    phone: String(phone), email: body.email || null,
+    boardingPoint: body.boarding || null, droppingPoint: body.dropping || null,
+    totalPrice: total, total, status: 'confirmed',
+    paymentStatus: body.paymentStatus === 'demo-paid' ? 'paid' : 'pending',
+    paymentId: null, createdAt: new Date().toISOString(), cancelledAt: null,
+    title: body.title || `${body.from || ''} -> ${body.to || ''}`,
+    meta: body.meta || '', sub: body.sub || '', details: body.details || {},
+    operator: body.operator || '', category: body.category || '',
+    from: body.from || '', to: body.to || '',
+    departure: body.departure || '', arrival: body.arrival || '',
+  });
+  return res.status(201).json({ booking, demo: true });
 }
 
 // POST /api/bookings
@@ -36,6 +77,14 @@ function enrich(booking) {
 // Bearer token optional; guests must give a phone number.
 router.post('/', (req, res) => {
   const body = req.body || {};
+  // Flight/train/hotel/metro (and frontend bus sync) use the generic shape.
+  if ((body.type && body.type !== 'bus') || (body.type === 'bus' && body.title)) {
+    return createTravelBooking(req, res, body);
+  }
+  if (body.type === 'bus' && body.busId && Array.isArray(body.seats) &&
+      body.seats.some((x) => typeof x === 'string')) {
+    return createTravelBooking(req, res, body);
+  }
   const { busId, date } = body;
   const rawSeats = body.seatNumbers || body.seats;
   if (!busId || !date || !Array.isArray(rawSeats) || rawSeats.length === 0) {

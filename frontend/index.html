@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BUS360 — Your Journey, Your Seat, Your Experience</title>
-<meta name="description" content="BUS360 bus booking platform for India: search buses, pick seats in 3D, book in minutes.">
+<meta name="description" content="BUS360 travel booking for India: buses (incl. state government RTC), flights, trains, hotels and metro. Demo data until provider API keys are connected.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261227-allroutes">
+<link rel="stylesheet" href="style.css?v=20261227-travel1">
 </head>
 <body>
 <header class="topbar">
@@ -18,7 +18,12 @@
     </button>
     <nav class="main-nav" id="mainNav">
       <button data-nav="home" class="nav-btn active">Home</button>
-      <button data-nav="search" class="nav-btn">Search Buses</button>
+      <button data-nav="search" class="nav-btn">Buses</button>
+      <button data-nav="govt" class="nav-btn">Govt Buses</button>
+      <button data-nav="flights" class="nav-btn">Flights</button>
+      <button data-nav="trains" class="nav-btn">Trains</button>
+      <button data-nav="hotels" class="nav-btn">Hotels</button>
+      <button data-nav="metro" class="nav-btn">Metro</button>
       <button data-nav="routes" class="nav-btn">Popular Routes</button>
       <button data-nav="offers" class="nav-btn">Offers</button>
       <button data-nav="bookings" class="nav-btn">My Bookings <span id="bookingCount" class="badge">0</span></button>
@@ -104,6 +109,15 @@
         <span>Recent searches:</span><span id="recentList"></span>
       </div>
       <div class="hero-stats" id="heroStats"></div>
+      <div class="travel-tiles" id="travelTiles">
+        <button class="travel-tile" data-nav="search"><strong>🚌 Buses</strong><span>All routes + 3D seats</span></button>
+        <button class="travel-tile" data-nav="govt"><strong>🏛 Govt Buses</strong><span>Every state RTC</span></button>
+        <button class="travel-tile" data-nav="flights"><strong>✈ Flights</strong><span>50 airports</span></button>
+        <button class="travel-tile" data-nav="trains"><strong>🚆 Trains</strong><span>60 stations</span></button>
+        <button class="travel-tile" data-nav="hotels"><strong>🏨 Hotels</strong><span>41 cities</span></button>
+        <button class="travel-tile" data-nav="metro"><strong>🚇 Metro</strong><span>19 metro systems</span></button>
+      </div>
+      <p class="demo-note center">Demo data &amp; demo payments until real provider API keys are connected — see README “Make it real”.</p>
     </div>
 
     <div class="section">
@@ -158,6 +172,10 @@
         <fieldset><legend>Minimum rating</legend>
           <select id="fRating"><option value="0">Any rating</option><option value="4">4.0+</option><option value="4.3">4.3+</option><option value="4.5">4.5+</option></select>
         </fieldset>
+        <fieldset><legend>Operator type</legend>
+          <label><input type="checkbox" class="f-govt" value="govt"> Government (state RTC)</label>
+          <label><input type="checkbox" class="f-govt" value="private"> Private</label>
+        </fieldset>
         <fieldset><legend>Operator</legend><div id="fOperators" class="op-list"></div></fieldset>
         <button id="clearFilters" class="btn ghost small">Clear all filters</button>
       </aside>
@@ -180,6 +198,12 @@
     </div>
   </section>
 
+
+  <section id="view-govt" class="view"><div id="govtApp"></div></section>
+  <section id="view-flights" class="view"><div id="flightsApp"></div></section>
+  <section id="view-trains" class="view"><div id="trainsApp"></div></section>
+  <section id="view-hotels" class="view"><div id="hotelsApp"></div></section>
+  <section id="view-metro" class="view"><div id="metroApp"></div></section>
   <section id="view-routes" class="view">
     <h2>Popular Routes</h2>
     <p class="muted">Tap a route to search buses for tomorrow.</p>
@@ -200,6 +224,22 @@
     <div class="glass card-pad">
       <p><strong>Email:</strong> support@bus360.example &nbsp;·&nbsp; <strong>Helpline (demo):</strong> 1800-360-360</p>
       <p class="muted">BUS360 is a project build running on demo data and demo payments. For a real journey, confirm details with the bus operator.</p>
+    </div>
+    <div class="glass card-pad mt">
+      <h3>Make it real — keys needed for live tickets</h3>
+      <p class="muted">Everything in BUS360 works now on clearly-labelled demo
+      inventory. Real tickets need provider accounts — add keys to
+      <code>backend/.env</code> (template: <code>backend/.env.example</code>):</p>
+      <ul class="muted">
+        <li><strong>Payments:</strong> Razorpay — free test keys instantly; live needs KYC.
+          <code>RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET</code></li>
+        <li><strong>Buses:</strong> aggregator partner API (AbhiBus/redBus partner, Bitla). <code>BUS_API_KEY</code></li>
+        <li><strong>Flights:</strong> Amadeus (free developer start) / TBO / TripJack. <code>FLIGHT_API_KEY</code></li>
+        <li><strong>Trains:</strong> IRCTC-authorised partner programme only. <code>TRAIN_API_KEY</code></li>
+        <li><strong>Hotels:</strong> TBO / RateHawk / Hotelbeds / Agoda partner. <code>HOTEL_API_KEY</code></li>
+        <li><strong>Metro:</strong> city metro corporation / ONDC mobility partner. <code>METRO_API_KEY</code></li>
+      </ul>
+      <p class="muted">Full plain-language guide in the project README.</p>
     </div>
     <div id="faqList" class="faq-list"></div>
   </section>
@@ -354,11 +394,12 @@
 
 <footer>
   <p><strong>BUS360</strong> · Your Journey, Your Seat, Your Experience.</p>
-  <p class="muted">Built by Banoth Shashikanth · Demo data &amp; demo payments · Bookings saved in your browser</p>
+  <p class="muted">Built by Banoth Shashikanth · Buses · Govt RTC · Flights · Trains · Hotels · Metro · Demo data until provider keys connected</p>
 </footer>
 
 <div id="toast" class="toast" hidden></div>
-<script src="data.js?v=20261227-allroutes"></script>
-<script src="script.js?v=20261227-allroutes"></script>
+<script src="travel-data.js?v=20261227-travel1"></script>
+<script src="data.js?v=20261227-travel1"></script>
+<script src="script.js?v=20261227-travel1"></script>
 </body>
 </html>

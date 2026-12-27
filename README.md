@@ -1,4 +1,4 @@
-# BUS360 — Bus Booking Platform for India
+# BUS360 — Travel Booking Platform for India (Buses · Govt RTC · Flights · Trains · Hotels · Metro)
 
 **Your Journey, Your Seat, Your Experience.**
 
@@ -23,7 +23,7 @@ plus a Node.js + Express REST API with a SQLite database.
 - **Homepage** — hero search (From / To / Journey Date / Return Date /
   Passengers), swap cities, city autocomplete, recent searches, popular
   destinations, popular routes, offers, featured operators.
-- **India-wide data** — 106 cities across 34 states/UTs, 18 operators,
+- **India-wide data** — 106 cities across 34 states/UTs, 49 operators (12 private + **37 state government RTCs**),
   **buses on all 11,130 city-pair routes** — 250 curated demo buses on
   63 popular routes plus deterministic generated demo buses (6–8 per route,
   seeded by city pair, distance estimated from city coordinates) for every
@@ -48,7 +48,29 @@ plus a Node.js + Express REST API with a SQLite database.
   when it is running.
 - **Admin dashboard (demo)** — revenue/bookings/seats stats, revenue chart,
   all bookings, add/edit/delete custom buses.
-- **Help & Support** — FAQ and support details.
+- **Govt Buses** — all 37 state/UT RTCs (APSRTC, TSRTC, KSRTC Karnataka &
+  Kerala, MSRTC, GSRTC, RSRTC, UPSRTC, TNSTC/SETC, WBTC, OSRTC, ASTC, …)
+  with service types (Garuda, Rajdhani, Airavat, Shivneri, …), searchable,
+  bookable end-to-end; Government/Private filter in bus results.
+- **Flights** — 50 airports, 6 airlines (IndiGo, Air India, SpiceJet, Akasa,
+  Air India Express, Alliance Air), deterministic flights for any airport
+  pair, stops/airline filters, sorting, 180-seat selection map, passenger
+  validation, demo payment, PNR ticket.
+- **Trains** — 60 stations, deterministic trains for any station pair,
+  classes SL/3A/2A/1A/CC/EC with fares + CNF/RAC/WL demo availability,
+  passenger details, demo payment, PNR ticket (not IRCTC).
+- **Hotels** — 41 cities, 10 demo hotels per city, price/rating filters,
+  sorting, room types (Deluxe/Premium/Suite) with amenities, guest details,
+  demo payment, confirmation voucher.
+- **Metro** — 19 operating Indian metro systems (Hyderabad, Delhi, Namma
+  Bengaluru, Chennai, Mumbai, Kolkata, Pune, Ahmedabad, Kochi, Lucknow,
+  Jaipur, Nagpur, Indore, Patna, Gurugram, Noida, Kanpur, Agra, Bhopal),
+  733 stations, real lines/interchanges, route + fare by stops, single/
+  return/day-pass/smart-card-recharge, QR-style ticket clearly marked
+  **DEMO — NOT VALID FOR TRAVEL**.
+- **Unified My Bookings** — bus/flight/train/hotel/metro with type badges,
+  ticket/voucher view and cancel.
+- **Help & Support** — FAQ, support details and the "Make it real" key guide.
 - Fully responsive (mobile / tablet / desktop), Inter/Poppins typography,
   white cards with beige borders and soft shadows, warm sunrise hero artwork,
   charcoal footer. Seat colours: available soft green, selected deep orange,

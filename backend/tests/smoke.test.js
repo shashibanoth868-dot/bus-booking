@@ -190,6 +190,58 @@ async function main() {
     r = await call('POST', `/api/bookings/${genBookingId}/cancel`, { body: { phone: '9000000003' } });
     check('cancel generated-route booking', r.status === 200 && r.data.booking.status === 'cancelled');
 
+
+    // ---- travel modules: govt RTC, flights, trains, hotels, metro ----
+    r = await call('GET', '/api/govt-operators');
+    check('govt operators list (37 RTCs)', r.status === 200 && r.data.count === 37 &&
+      r.data.operators.some((g) => g.name === 'TSRTC') &&
+      r.data.operators.some((g) => g.name === 'APSRTC'), `count=${r.data && r.data.count}`);
+    r = await call('GET', '/api/buses?from=Hyderabad&to=Bengaluru&govt=true&date=2027-01-05');
+    check('govt bus filter returns RTC buses', r.status === 200 && r.data.count >= 1 &&
+      r.data.buses.every((b) => b.govt === true), `count=${r.data && r.data.count}`);
+    r = await call('GET', '/api/providers');
+    check('providers status demo without keys', r.status === 200 &&
+      r.data.providers.flight.mode === 'demo-data' && !JSON.stringify(r.data).includes('SECRET='));
+    r = await call('GET', '/api/flights?from=HYD&to=DEL&date=2027-01-05');
+    check('flights HYD->DEL', r.status === 200 && r.data.count >= 5 &&
+      r.data.flights.every((f) => f.price > 0 && f.flightNo), `count=${r.data && r.data.count}`);
+    const flight = r.data.flights[0];
+    r = await call('GET', `/api/flights/${flight.id}/seats?date=2027-01-05`);
+    check('flight seat map', r.status === 200 && r.data.seats.length === 180);
+    r = await call('GET', '/api/trains?from=SC&to=NDLS&date=2027-01-05&class=3A');
+    check('trains SC->NDLS with fare+availability', r.status === 200 && r.data.count >= 5 &&
+      r.data.trains.every((t) => t.fare > 0 && t.availability && t.classes.some((c) => c.code === 'SL' && c.fare > 0)),
+      `count=${r.data && r.data.count}`);
+    r = await call('GET', '/api/hotels?city=Hyderabad');
+    check('hotels Hyderabad', r.status === 200 && r.data.count === 10 &&
+      r.data.hotels.every((h) => h.pricePerNight > 0 && h.rooms.length === 3));
+    r = await call('GET', '/api/metro/systems');
+    check('metro systems + stations', r.status === 200 && r.data.count >= 15 &&
+      r.data.totalStations > 500, `systems=${r.data && r.data.count} stations=${r.data && r.data.totalStations}`);
+    r = await call('GET', '/api/metro/route?city=Hyderabad&from=Miyapur&to=Raidurg&passengers=2');
+    check('metro route fare + interchange', r.status === 200 && r.data.total === r.data.farePerPassenger * 2 &&
+      r.data.route.interchanges.includes('Ameerpet') && r.data.demoTicketWarning.includes('NOT VALID'),
+      JSON.stringify(r.data && r.data.route));
+    // travel booking create -> list by phone -> cancel (each type)
+    for (const type of ['flight', 'train', 'hotel', 'metro']) {
+      r = await call('POST', '/api/bookings', { body: {
+        type, date: '2027-01-05', total: 1234, phone: '9000000010',
+        title: `${type} test`, passengers: [{ name: 'Test User', age: 21, gender: 'Male' }],
+        paymentStatus: 'demo-paid' } });
+      check(`${type} booking created`, r.status === 201 && r.data.booking.type === type,
+        JSON.stringify(r.data));
+      const bid = r.data.booking.id;
+      r = await call('POST', `/api/bookings/${bid}/cancel`, { body: { phone: '9000000010' } });
+      check(`${type} booking cancelled`, r.status === 200 && r.data.booking.status === 'cancelled');
+    }
+    r = await call('POST', '/api/bookings', { body: {
+      type: 'flight', date: '2027-01-05', total: 100, phone: '123',
+      passengers: [{ name: 'X Y' }] } });
+    check('travel booking rejects bad phone', r.status === 400);
+    r = await call('POST', '/api/payments/razorpay/order', { body: { amount: 499 } });
+    check('razorpay demo order without keys', r.status === 200 && r.data.demo === true &&
+      r.data.orderId.startsWith('order_demo_'));
+
     // JSON fallback: a fresh process with a .json DB_PATH must seed + serve.
     const { execFileSync } = require('child_process');
     const jsonDb = path.join(os.tmpdir(), `bus360-test-${process.pid}.json`);

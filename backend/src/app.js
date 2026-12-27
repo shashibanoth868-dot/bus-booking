@@ -6,6 +6,8 @@ const bookingRoutes = require('./routes/bookings');
 const catalogRoutes = require('./routes/catalog');
 const paymentRoutes = require('./routes/payments');
 const adminRoutes = require('./routes/admin');
+const travelRoutes = require('./routes/travel');
+const providers = require('./providers');
 
 const app = express();
 
@@ -24,7 +26,9 @@ function health(req, res) {
   res.json({
     status: 'ok', service: 'BUS360 bus-booking-backend', demo: true,
     database: db.kind,
-    counts: { cities: db.count('cities'), operators: db.count('operators'), buses: db.count('buses') },
+    counts: { cities: db.count('cities'), operators: db.count('operators'), buses: db.count('buses'),
+      flights: db.count('flights'), trains: db.count('trains'), hotels: db.count('hotels'), metros: db.count('metros') },
+    providers: providers.status(),
     time: new Date().toISOString(),
   });
 }
@@ -39,13 +43,18 @@ app.get('/', (req, res) => res.json({
     'POST /api/auth/register', 'POST /api/auth/login', 'GET /api/auth/me',
     'POST /api/bookings', 'GET /api/bookings', 'GET /api/bookings/:id',
     'POST /api/bookings/:id/cancel', 'DELETE /api/bookings/:id',
-    'POST /api/payments/demo',
+    'GET /api/providers', 'GET /api/govt-operators', 'GET /api/airports', 'GET /api/stations',
+    'GET /api/flights?from=HYD&to=DEL&date=', 'GET /api/flights/:id/seats?date=',
+    'GET /api/trains?from=SC&to=NDLS&date=&class=3A', 'GET /api/hotels?city=Hyderabad',
+    'GET /api/metro/systems', 'GET /api/metro/route?city=Hyderabad&from=&to=',
+    'POST /api/payments/demo', 'POST /api/payments/razorpay/order', 'POST /api/payments/razorpay/verify',
     'GET /api/admin/stats', 'GET /api/admin/bookings',
     'POST /api/admin/buses', 'PUT /api/admin/buses/:id', 'DELETE /api/admin/buses/:id',
   ],
 }));
 
 app.use('/api', catalogRoutes);
+app.use('/api', travelRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/buses', busRoutes);
 app.use('/api/bookings', bookingRoutes);

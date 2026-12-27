@@ -78,6 +78,15 @@ const OPERATORS = [
   { name: 'GreenLine Travels', type: 'private' }, { name: 'Royal Cruiser', type: 'private' },
 ].map((o, i) => ({ id: `op-${i + 1}`, rating: Math.round((3.8 + ((i * 37) % 11) / 10) * 10) / 10, demo: true, ...o }));
 
+// Every state/UT government RTC (shared list with the frontend).
+const TRAVEL = require('./travel');
+TRAVEL.govtOperators.forEach((g, i) => {
+  if (!OPERATORS.some((o) => o.name === g.name)) {
+    OPERATORS.push({ id: `op-govt-${i + 1}`, name: g.name, type: 'state', state: g.state,
+      rating: 4.0, demo: true });
+  }
+});
+
 const OFFERS = [
   { id: 'offer-1', code: 'BUS360FIRST', title: 'Flat ₹150 off on first booking', discountType: 'flat', discountValue: 150, minAmount: 499, description: 'Demo offer for first-time BUS360 users.' },
   { id: 'offer-2', code: 'WEEKEND20', title: '20% off weekend travel', discountType: 'percent', discountValue: 20, minAmount: 799, description: 'Demo offer, capped at ₹300.' },
@@ -259,7 +268,10 @@ function generateRouteBuses(fromCity, toCity) {
   const buses = [];
   for (let i = 0; i < count; i++) {
     const cat = CATEGORIES[(catOffset + i) % CATEGORIES.length];
-    const op = eligible[Math.floor(rand() * eligible.length)];
+    const govtOps = eligible.filter((o) => o.type === 'state');
+    const op = (i < 2 && govtOps.length)
+      ? govtOps[i % govtOps.length]
+      : eligible[Math.floor(rand() * eligible.length)];
     const depMins = slots[Math.floor(i * slots.length / count)] + Math.floor(rand() * 45);
     const durationMinutes = Math.max(45, Math.round(km / (42 + rand() * 13) * 60));
     const arrMins = depMins + durationMinutes;
@@ -285,4 +297,4 @@ function generateRouteBuses(fromCity, toCity) {
   return buses.sort((a, b) => a.departureTime.localeCompare(b.departureTime));
 }
 
-module.exports = { CITIES, OPERATORS, OFFERS, ROUTES, CATEGORIES, generateBuses, generateRouteBuses, distanceKm };
+module.exports = { CITIES, OPERATORS, OFFERS, ROUTES, CATEGORIES, generateBuses, generateRouteBuses, distanceKm, GOVT_OPERATORS: TRAVEL.govtOperators };

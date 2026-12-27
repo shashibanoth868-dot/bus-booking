@@ -61,11 +61,26 @@
     var xy = COORDS[c.name]; if (xy) { c.lat = xy[0]; c.lng = xy[1]; }
   });
 
-  var OPERATORS = [
-    "Orange Travels","VRL Travels","KPN Travels","SRS Travels","APSRTC","TSRTC",
+  var TRAVEL = window.BUS360_TRAVEL || { govtOperators: [], govtByState: {} };
+  var GOVT = TRAVEL.govtOperators || [];
+  var govtByName = {};
+  GOVT.forEach(function (g) { govtByName[g.name] = g; });
+  var PRIVATE_OPERATORS = [
+    "Orange Travels","VRL Travels","KPN Travels","SRS Travels",
     "IntrCity SmartBus","Zingbus","Neeta Tours","Kaveri Travels","Sharma Travels",
-    "KSRTC","MSRTC","RSRTC","UPSRTC","Dolphin Travels","Parveen Travels","Sugama Tourist"
+    "Dolphin Travels","Parveen Travels","Sugama Tourist"
   ];
+  var OPERATORS = PRIVATE_OPERATORS.concat(GOVT.map(function (g) { return g.name; }));
+  function serviceFor(operator, category) {
+    var g = govtByName[operator];
+    if (!g) return null;
+    var match = g.services.filter(function (sv) {
+      return (category.indexOf("Sleeper") >= 0 && sv.indexOf("Sleeper") >= 0) ||
+        (category.indexOf("AC") === 0 && sv.indexOf("AC") >= 0) ||
+        (category.indexOf("Non-AC") === 0 && sv.indexOf("AC") < 0);
+    })[0];
+    return match || g.services[0];
+  }
 
   var CATEGORIES = [
     { type: "AC Sleeper", layout: "sleeper", ac: true, priceMul: 1.55 },
@@ -131,9 +146,19 @@
     var from = route[0], to = route[1], km = route[2];
     var rnd = mulberry32(hashStr(from + ">" + to));
     var count = 3 + Math.floor(rnd() * 3); /* 3-5 buses per route */
+    var govtHere = [];
+    [from, to].forEach(function (n) {
+      var c = CITIES.filter(function (x) { return x.name === n; })[0];
+      if (c && TRAVEL.govtByState[c.state]) {
+        TRAVEL.govtByState[c.state].forEach(function (g) {
+          if (govtHere.indexOf(g.name) < 0) govtHere.push(g.name);
+        });
+      }
+    });
+    var eligibleOps = PRIVATE_OPERATORS.concat(govtHere);
     for (var i = 0; i < count; i++) {
       var cat = CATEGORIES[Math.floor(rnd() * CATEGORIES.length)];
-      var op = OPERATORS[Math.floor(rnd() * OPERATORS.length)];
+      var op = eligibleOps[Math.floor(rnd() * eligibleOps.length)];
       var dep = 300 + Math.floor(rnd() * 1080); /* 05:00 - 23:00 */
       var durMin = Math.round(km / (42 + rnd() * 14) * 60);
       var base = Math.round((km * 1.35 + 120) * cat.priceMul / 10) * 10;
@@ -158,6 +183,11 @@
     }
   });
 
+
+  BUSES.forEach(function (b) {
+    b.govt = !!govtByName[b.operator];
+    b.service = serviceFor(b.operator, b.category);
+  });
 
   /* ---------- all-route coverage: deterministic generated buses ----------
      Curated routes above keep their buses. For ANY other pair of supported
@@ -194,12 +224,15 @@
     var rnd = mulberry32(seed);
     var count = km < 200 ? 6 : km < 700 ? 8 : km < 1300 ? 7 : 6;
     var fromCity = cityByName[from], toCity = cityByName[to];
-    var eligible = OPERATORS.filter(function (op) {
-      var isRtc = Object.keys(STATE_RTC).some(function (st) { return STATE_RTC[st] === op; });
-      if (!isRtc) return true;
-      return (fromCity && STATE_RTC[fromCity.state] === op) ||
-             (toCity && STATE_RTC[toCity.state] === op);
+    var govtHere = [];
+    [fromCity, toCity].forEach(function (c) {
+      if (c && TRAVEL.govtByState[c.state]) {
+        TRAVEL.govtByState[c.state].forEach(function (g) {
+          if (govtHere.indexOf(g.name) < 0) govtHere.push(g.name);
+        });
+      }
     });
+    var eligible = PRIVATE_OPERATORS.concat(govtHere);
     /* departure slots spread across the day; long routes skew evening */
     var slots = km >= 700
       ? [360, 540, 720, 900, 1080, 1200, 1290, 1380]
@@ -208,7 +241,11 @@
     var buses = [];
     for (var i = 0; i < count; i++) {
       var cat = CATEGORIES[(catOffset + i) % CATEGORIES.length];
-      var op = eligible[Math.floor(rnd() * eligible.length)];
+      /* first slots are state government buses when the route touches a
+         state with an RTC, so Govt filter always has bookable results */
+      var op = i < Math.min(2, govtHere.length)
+        ? govtHere[i % govtHere.length]
+        : eligible[Math.floor(rnd() * eligible.length)];
       var dep = slots[Math.floor(i * slots.length / count)] + Math.floor(rnd() * 45);
       var speed = 42 + rnd() * 13;
       var durMin = Math.max(45, Math.round(km / speed * 60));
@@ -219,7 +256,8 @@
       var arr = dep + durMin;
       buses.push({
         id: "GEN" + seed.toString(36).toUpperCase() + "-" + (i + 1),
-        operator: op, from: from, to: to, km: km, generated: true,
+        operator: op, govt: !!govtByName[op], service: serviceFor(op, cat.type),
+        from: from, to: to, km: km, generated: true,
         category: cat.type, layout: cat.layout, ac: cat.ac,
         departureMins: dep, departure: fmtTime(dep),
         arrivalMins: arr, arrival: fmtTime(arr),
@@ -244,9 +282,18 @@
     if (!cityByName[from] || !cityByName[to] || from === to) return [];
     var key = from + ">" + to;
     if (!routeCache[key]) {
-      routeCache[key] = curatedKeys[key]
+      var list = curatedKeys[key]
         ? BUSES.filter(function (b) { return b.from === from && b.to === to; })
         : generateRouteBuses(from, to);
+      var hasGovt = list.some(function (b) { return b.govt; });
+      var govtAvailable = [cityByName[from].state, cityByName[to].state]
+        .some(function (st) { return TRAVEL.govtByState[st]; });
+      if (!hasGovt && govtAvailable) {
+        list = list.concat(generateRouteBuses(from, to)
+          .filter(function (b) { return b.govt; }).slice(0, 2));
+        list.sort(function (a, b) { return a.departureMins - b.departureMins; });
+      }
+      routeCache[key] = list;
     }
     return routeCache[key];
   }
@@ -316,6 +363,7 @@
     popularDestinations: POPULAR_DESTINATIONS, faqs: FAQS,
     pointsFor: pointsFor, seatMap: seatMap, fmtTime: fmtTime, hashStr: hashStr,
     busesForRoute: busesForRoute, distanceKm: distanceKm,
+    govtOperators: GOVT, privateOperators: PRIVATE_OPERATORS,
     coverage: { cities: CITIES.length,
       routes: CITIES.length * (CITIES.length - 1),
       curatedBuses: BUSES.length,

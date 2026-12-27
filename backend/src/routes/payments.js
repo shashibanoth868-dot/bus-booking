@@ -59,4 +59,42 @@ router.post('/demo', (req, res) => {
   res.status(201).json({ payment, ...result });
 });
 
+
+// POST /api/payments/razorpay/order { amount, bookingId? }
+// With Razorpay keys: creates a real order (test mode with rzp_test_ keys).
+// Without keys: clearly-labelled demo order so the flow can be tested.
+router.post('/razorpay/order', async (req, res) => {
+  const amount = Number((req.body || {}).amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ error: 'amount must be a positive number' });
+  }
+  try {
+    const order = await gateway.createRazorpayOrder({
+      amount, receipt: (req.body || {}).bookingId });
+    if (!order) {
+      return res.json({ demo: true, mode: 'demo',
+        orderId: `order_demo_${crypto.randomBytes(6).toString('hex')}`,
+        amount: Math.round(amount * 100), currency: 'INR',
+        message: 'No Razorpay keys configured — demo order, no real money. ' +
+          'Add RAZORPAY_KEY_ID/SECRET (test keys are free) to .env to enable test checkout.' });
+    }
+    return res.json({ demo: order.testMode, mode: order.testMode ? 'razorpay-test' : 'razorpay-live', ...order });
+  } catch (err) {
+    return res.status(502).json({ error: `Razorpay order failed: ${err.message}` });
+  }
+});
+router.post('/razorpay/verify', (req, res) => {
+  const { orderId, paymentId, signature, bookingId } = req.body || {};
+  if (!process.env.RAZORPAY_KEY_SECRET) {
+    return res.json({ demo: true, verified: false,
+      message: 'No Razorpay secret configured — demo mode, nothing to verify.' });
+  }
+  const verified = gateway.verifyRazorpaySignature({ orderId, paymentId, signature });
+  if (verified && bookingId) {
+    const booking = db.getById('bookings', bookingId);
+    if (booking) db.update('bookings', booking.id, { paymentStatus: 'paid' });
+  }
+  res.json({ verified });
+});
+
 module.exports = router;

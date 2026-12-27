@@ -14,7 +14,7 @@ const SORTS = {
 // GET /api/buses?from=Hyderabad&to=Bangalore&date=2027-01-05&ac=true&type=sleeper
 //                &operator=VRL&maxPrice=1200&minRating=4&sort=price
 router.get('/', (req, res) => {
-  const { from, to, date, ac, type, operator, maxPrice, minRating, sort } = req.query;
+  const { from, to, date, ac, type, operator, maxPrice, minRating, sort, govt } = req.query;
   if (date && !isValidDate(date)) return res.status(400).json({ error: 'date must be a valid YYYY-MM-DD date' });
   if (sort && !SORTS[sort]) return res.status(400).json({ error: `sort must be one of: ${Object.keys(SORTS).join(', ')}` });
   if (ac !== undefined && !['true', 'false'].includes(String(ac).toLowerCase())) {
@@ -48,10 +48,15 @@ router.get('/', (req, res) => {
     const q = String(operator).toLowerCase();
     buses = buses.filter((b) => b.operatorId === operator || b.operator.toLowerCase().includes(q));
   }
+  if (govt !== undefined) {
+    const govtNames = new Set(seed.GOVT_OPERATORS.map((g) => g.name));
+    const wantGovt = ['true', '1', 'yes'].includes(String(govt).toLowerCase());
+    buses = buses.filter((b) => govtNames.has(b.operator) === wantGovt);
+  }
   if (maxP !== null) buses = buses.filter((b) => b.price <= maxP);
   if (minR !== null) buses = buses.filter((b) => b.rating >= minR);
   buses.sort(SORTS[sort] || SORTS.departure);
-  res.json({ count: buses.length, date: date || null, buses: buses.map((b) => withAvailability(b, date)) });
+  res.json({ count: buses.length, date: date || null, buses: buses.map((b) => ({ ...withAvailability(b, date), govt: seed.GOVT_OPERATORS.some((g) => g.name === b.operator) })) });
 });
 
 // GET /api/buses/:id?date=YYYY-MM-DD — details + boarding/dropping + seat map

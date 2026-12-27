@@ -19,7 +19,15 @@ Live site: https://shashibanoth868-dot.github.io/bus-booking/frontend/
 - Boarding/dropping points, passenger validation, offer codes
 - Demo payment (UPI/netbanking/wallet; card disabled, no card data collected)
 - PNR-style booking ID, printable ticket, My Bookings with cancel
-- Login/Register (demo), Admin dashboard (demo), Help & FAQ
+- **Govt Buses**: 37 state/UT RTCs with services, bookable via bus search
+  (Government filter)
+- **Flights**: 50 airports, filters/sort, seat map, PNR ticket
+- **Trains**: 60 stations, SL/3A/2A/1A/CC/EC fares + CNF/RAC/WL demo status
+- **Hotels**: 41 cities, filters/sort, room types, voucher
+- **Metro**: 19 systems / 733 stations, route+fare, DEMO ticket
+  (NOT VALID FOR TRAVEL)
+- Unified My Bookings across all modules with type badges + cancel
+- Login/Register (demo), Admin dashboard (demo), Help & FAQ + key guide
 - Responsive mobile/tablet/desktop; bookings saved in `localStorage`
 
 Demo data only — not live operator inventory, no real payments.

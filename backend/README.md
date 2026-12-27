@@ -21,7 +21,9 @@ buses. Demo inventory only, not live availability.
 - **Database:** Node's built-in `node:sqlite` (Node ≥ 22.5; no native install),
   with an automatic JSON-file fallback (same interface) if SQLite is
   unavailable or `DB_PATH` ends in `.json`. Tables: `users`, `cities`,
-  `operators`, `buses`, `bookings`, `payments`, `offers`.
+  `operators`, `buses`, `bookings` (typed: bus/flight/train/hotel/metro),
+  `payments`, `offers`, `flights`, `trains`, `hotels`, `metros` (generated
+  travel inventory persisted on first search).
 - **Seed data** (deterministic, `src/data/seed.js`, inserted on first run):
   88 Indian cities across states/UTs (with aliases like Bangalore → Bengaluru),
   15 operators (Orange, VRL, KPN, SRS, APSRTC, TSRTC, IntrCity, Zingbus, …),
@@ -34,9 +36,16 @@ buses. Demo inventory only, not live availability.
   Bookings also work as guest with a phone number.
 - **Bookings:** PNR-style IDs (`BUS360XXXXXX`), server-computed totals,
   double-booking protection per bus + date + seat, cancellation.
-- **Payments:** mock demo gateway (`src/payments/gateway.js`), structured for
-  Razorpay via `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`; clearly mock and
-  non-charging until live integration is wired and tested.
+- **Travel modules:** `GET /api/govt-operators` (37 RTCs), `/api/airports`,
+  `/api/flights?from=HYD&to=DEL` + `/api/flights/:id/seats`, `/api/stations`,
+  `/api/trains?from=SC&to=NDLS&class=3A`, `/api/hotels?city=Hyderabad`,
+  `/api/metro/systems`, `/api/metro/route?city=&from=&to=`,
+  `GET /api/buses?...&govt=true`, typed bookings via `POST /api/bookings`
+  (`type: flight|train|hotel|metro|bus`), `GET /api/providers`.
+- **Payments:** demo gateway + **Razorpay test-mode ready**
+  (`POST /api/payments/razorpay/order`, `/verify` with HMAC signature
+  check). Free `rzp_test_` keys enable real test checkout; without keys a
+  clearly-labelled demo order is returned. No card data accepted/stored.
 - **Admin:** stats, all bookings, bus CRUD — guarded by a demo
   `x-admin-token` header (env `ADMIN_TOKEN`, default `bus360-admin-demo`;
   change it before any deployment).
@@ -130,3 +139,34 @@ curl http://localhost:3000/api/admin/stats -H "x-admin-token: bus360-admin-demo"
 ## Author
 
 Banoth Shashikanth — CSE 2nd year, IIT BHU
+
+## Make it real — what is real now vs key-dependent
+
+**Real and working right now (no keys needed):** complete app logic —
+all-route bus search (11,130 routes), every state government RTC (37),
+flights (50 airports), trains (60 stations), hotels (41 cities), metro
+(19 systems, 733 stations with real lines/stations/interchanges),
+distance-based fares and timings, seat maps, full booking flows with
+validation (name/age/gender/Indian mobile/email), unified My Bookings +
+cancel, auth (scrypt + tokens), admin, SQLite persistence, REST APIs,
+and Razorpay **test-mode** order creation + signature verification code.
+
+**Needs provider accounts/keys (live inventory & real tickets):**
+Real bookings cannot be sold without contracts with the providers —
+no app can legally issue a real bus/flight/train/hotel/metro ticket
+without them. BUS360 is built real-ready: add keys to `backend/.env`
+(see `backend/.env.example`), check `GET /api/providers`, and each
+module switches from labelled demo data to its live adapter.
+
+| Module | Where to get access (plain language) | Env keys |
+|---|---|---|
+| Payments | **Razorpay** — sign up free at razorpay.com, test keys are instant (Dashboard → Settings → API Keys). Live payments need KYC (PAN, bank account; business/GST for higher limits). | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` |
+| Buses | Bus aggregator/partner API — e.g. AbhiBus or redBus partner programmes, Bitla, IntrCity B2B. Usually needs a business, agreement and sometimes a refundable deposit/wallet balance. | `BUS_API_KEY` |
+| Flights | Amadeus self-service developer account is free to start (test data, then production approval); TBO/TripJack B2B need business KYC + deposit. | `FLIGHT_API_KEY`, `FLIGHT_API_SECRET` |
+| Trains | Only IRCTC-authorised partners can sell train tickets. Apply via IRCTC's partner/agent programme — business + security deposit; no public self-serve API key exists. | `TRAIN_API_KEY` |
+| Hotels | Hotel aggregators — TBO, RateHawk, Hotelbeds, Agoda partner. Business KYC, sometimes deposit. | `HOTEL_API_KEY`, `HOTEL_API_SECRET` |
+| Metro | Each city metro corporation / ONDC mobility partner programme. City-by-city agreements; no single all-India key. | `METRO_API_KEY` |
+
+Until keys are added, every screen and ticket is clearly labelled
+**demo** (metro tickets say **DEMO — NOT VALID FOR TRAVEL**), demo
+payments move no money, and card details are never collected.

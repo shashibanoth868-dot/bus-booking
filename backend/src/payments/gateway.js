@@ -40,3 +40,35 @@ function createPayment({ amount, method, bookingId }) {
 }
 
 module.exports = { METHODS, createPayment, gatewayMode };
+
+// Razorpay Orders API (test keys => test mode, no real money; live keys =>
+// real orders). Returns null when keys are absent (demo fallback upstream).
+async function createRazorpayOrder({ amount, receipt }) {
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) return null;
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+  const resp = await fetch('https://api.razorpay.com/v1/orders', {
+    method: 'POST',
+    headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ amount: Math.round(amount * 100), currency: 'INR',
+      receipt: String(receipt || `bus360-${Date.now()}`).slice(0, 40) }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const err = new Error((data.error && data.error.description) || 'Razorpay order failed');
+    err.status = resp.status; throw err;
+  }
+  return { orderId: data.id, amount: data.amount, currency: data.currency,
+    keyId, testMode: keyId.startsWith('rzp_test_') };
+}
+function verifyRazorpaySignature({ orderId, paymentId, signature }) {
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!secret || !orderId || !paymentId || !signature) return false;
+  const expected = crypto.createHmac('sha256', secret)
+    .update(`${orderId}|${paymentId}`).digest('hex');
+  const a = Buffer.from(expected), b = Buffer.from(String(signature));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+module.exports.createRazorpayOrder = createRazorpayOrder;
+module.exports.verifyRazorpaySignature = verifyRazorpaySignature;

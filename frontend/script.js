@@ -123,7 +123,7 @@
     };
     $("#offerGrid").innerHTML = D.offers.map(offerCard).join("");
     $("#offerGrid2").innerHTML = D.offers.map(offerCard).join("");
-    $("#operatorGrid").innerHTML = D.operators.slice(0, 12).map(function (o) {
+    $("#operatorGrid").innerHTML = D.privateOperators.slice(0, 6).concat(D.govtOperators.slice(0, 6).map(function (g) { return g.name; })).map(function (o) {
       return '<div class="operator-card">' + esc(o) + "</div>";
     }).join("");
     $("#faqList").innerHTML = D.faqs.map(function (f) {
@@ -228,6 +228,7 @@
     var layoutVals = $$(".f-layout:checked").map(function (e) { return e.value; });
     var timeVals = $$(".f-time:checked").map(function (e) { return e.value; });
     var opVals = $$(".f-op:checked").map(function (e) { return e.value; });
+    var govtVals = $$(".f-govt:checked").map(function (e) { return e.value; });
     var maxPrice = Number($("#fPrice").value);
     var minRating = Number($("#fRating").value);
     $("#priceVal").textContent = "· up to " + money(maxPrice);
@@ -238,6 +239,7 @@
         (!layoutVals.length || layoutVals.indexOf(b.layout) >= 0) &&
         (!timeVals.length || timeVals.indexOf(timeBucket(b.departureMins)) >= 0) &&
         (!opVals.length || opVals.indexOf(b.operator) >= 0) &&
+        (!govtVals.length || govtVals.indexOf(b.govt ? "govt" : "private") >= 0) &&
         b.price <= maxPrice && b.rating >= minRating;
     });
     var sort = $("#sortBy").value;
@@ -259,8 +261,8 @@
     $("#results").innerHTML = list.map(function (b) {
       var left = seatsLeft(b, state.search.date);
       return '<article class="bus-card glass">' +
-        "<div><div class='op'>" + esc(b.operator) + "</div>" +
-        "<div class='cat'>" + esc(b.category) + " · " + esc(b.busNumber) + "</div>" +
+        "<div><div class='op'>" + esc(b.operator) + (b.govt ? " <span class='govt-badge'>GOVT</span>" : "") + "</div>" +
+        "<div class='cat'>" + (b.service ? esc(b.service) + " · " : "") + esc(b.category) + " · " + esc(b.busNumber) + "</div>" +
         "<span class='rating'>★ " + b.rating.toFixed(1) + "</span> " +
         "<span class='muted'>" + b.ratingCount.toLocaleString("en-IN") + " ratings</span>" +
         "<div class='amenities'>" + b.amenities.map(function (a) { return "<span>" + esc(a) + "</span>"; }).join("") + "</div></div>" +
@@ -600,6 +602,7 @@
 
   /* ---------- ticket & my bookings ---------- */
   function ticketHtml(b) {
+    if (b.type && b.type !== "bus" && window.BUS360_TRAVEL_UI) return window.BUS360_TRAVEL_UI.ticketHtml(b);
     return '<div class="ticket"><div class="pnr">' + esc(b.id) + "</div>" +
       "<p class='muted'>" + esc(b.operator) + " · " + esc(b.category) + " · " + esc(b.busNumber) + "</p>" +
       '<div class="ticket-grid">' +
@@ -641,11 +644,16 @@
     var list = state.bookings;
     $("#noBookings").hidden = list.length > 0;
     $("#myBookings").innerHTML = list.map(function (b) {
+      var type = b.type || "bus";
+      var title = b.title || (b.from + " \u2192 " + b.to);
+      var meta = b.meta || (b.operator + " \u00b7 " + b.category + " \u00b7 Seats " + (b.seats || []).join(", ") + " \u00b7 " + b.id);
+      var sub = b.sub || ("Boarding: " + (b.boarding || ""));
       return '<article class="booking-card glass"><div>' +
-        "<strong>" + esc(b.from) + " → " + esc(b.to) + "</strong> · " + prettyDate(b.date) +
-        " · " + esc(b.departure) + "<br><span class='muted'>" + esc(b.operator) + " · " +
-        esc(b.category) + " · Seats " + esc(b.seats.join(", ")) + " · " + esc(b.id) + "</span><br>" +
-        "<span class='muted'>Boarding: " + esc(b.boarding) + "</span></div>" +
+        "<span class='type-badge type-" + esc(type) + "'>" + esc(type.toUpperCase()) + "</span> " +
+        "<strong>" + esc(title) + "</strong> \u00b7 " + prettyDate(b.date) +
+        (b.departure ? " \u00b7 " + esc(b.departure) : "") +
+        "<br><span class='muted'>" + esc(meta) + "</span><br>" +
+        "<span class='muted'>" + esc(sub) + "</span></div>" +
         "<div style='text-align:right'><span class='status " + b.status + "'>" +
         (b.status === "confirmed" ? "Confirmed" : "Cancelled") + "</span>" +
         "<div style='margin:10px 0'><strong>" + money(b.total) + "</strong></div>" +
@@ -844,6 +852,639 @@
       .catch(function () { state.apiOk = false; });
   }
 
+  window.BUS360_APP = { show: show, state: state, save: save, toast: toast, money: money,
+    esc: esc, prettyDate: prettyDate, todayStr: todayStr, renderBookings: renderBookings,
+    updateBookingCount: updateBookingCount, apiPost: apiPost, renderTicket: renderTicket,
+    doSearch: doSearch, applyFilters: applyFilters };
   initHome();
   detectApi();
+})();
+
+/* BUS360 travel modules: flights, trains, hotels, metro, govt RTC.
+   Demo inventory until provider API keys are connected (see README).
+   Bookings share the unified My Bookings store. */
+(function () {
+  "use strict";
+  var T = window.BUS360_TRAVEL, A = window.BUS360_APP;
+  if (!T || !A) return;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = A.esc, money = A.money;
+  var DEMO = '<p class="demo-note">Demo inventory &amp; demo payment — no real ticket or money. ' +
+    'Connect provider API keys to go live (README: “Make it real”).</p>';
+
+  function pnr(prefix) {
+    return prefix + Date.now().toString(36).toUpperCase().slice(-6) +
+      Math.floor(Math.random() * 90 + 10);
+  }
+  function validPhone(v) { return /^[6-9]\d{9}$/.test(String(v || "").replace(/\s/g, "")); }
+  function validEmail(v) { return !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+  function payBox(idPrefix, total) {
+    return '<h3>Payment (demo)</h3><div class="pay-methods">' +
+      ["upi", "netbanking", "wallet"].map(function (m, i) {
+        return '<label><input type="radio" name="' + idPrefix + 'Pay" value="' + m + '"' +
+          (i === 0 ? " checked" : "") + "> " + m.toUpperCase() + "</label>";
+      }).join("") +
+      '<label><input type="radio" name="' + idPrefix + 'Pay" value="card"> Card (disabled in demo)</label></div>' +
+      '<p class="error" id="' + idPrefix + 'Error" hidden></p>' +
+      '<button class="btn primary big" id="' + idPrefix + 'PayBtn">Pay ' + money(total) + " (Demo)</button>";
+  }
+  function finishBooking(booking) {
+    A.state.bookings.unshift(booking);
+    A.save("bookings", A.state.bookings);
+    A.updateBookingCount();
+    A.apiPost("/api/bookings", booking);
+    A.apiPost("/api/payments/demo", { bookingId: booking.id, method: booking.paymentMethod, amount: booking.total });
+    A.renderTicket(booking);
+    A.show("success");
+    A.toast("Booking confirmed · " + booking.id);
+  }
+  function wirePay(idPrefix, build) {
+    $("#" + idPrefix + "PayBtn").addEventListener("click", function () {
+      var err = $("#" + idPrefix + "Error"); err.hidden = true;
+      var method = (document.querySelector("input[name=" + idPrefix + "Pay]:checked") || {}).value;
+      if (method === "card") {
+        err.textContent = "Card payment is disabled in demo. Choose UPI, Net Banking or Wallet.";
+        err.hidden = false; return;
+      }
+      var booking = build(err);
+      if (!booking) { err.hidden = false; return; }
+      booking.paymentMethod = method;
+      booking.paymentStatus = "demo-paid";
+      booking.txnId = "DEMO" + Date.now().toString(36).toUpperCase();
+      booking.bookedAt = new Date().toISOString();
+      booking.status = "confirmed";
+      finishBooking(booking);
+    });
+  }
+  function passengerFields(prefix, count, withAgeGender) {
+    var html = "";
+    for (var i = 0; i < count; i++) {
+      html += '<div class="pax-row"><label>Passenger ' + (i + 1) + ' name <input id="' + prefix +
+        "Name" + i + '" placeholder="Full name"></label>';
+      if (withAgeGender) {
+        html += '<label>Age <input id="' + prefix + "Age" + i + '" type="number" min="1" max="120"></label>' +
+          '<label>Gender <select id="' + prefix + "Gender" + i +
+          '"><option>Male</option><option>Female</option><option>Other</option></select></label>';
+      }
+      html += "</div>";
+    }
+    return html;
+  }
+  function readPassengers(prefix, count, withAgeGender, err) {
+    var list = [];
+    for (var i = 0; i < count; i++) {
+      var name = $("#" + prefix + "Name" + i).value.trim();
+      if (name.length < 2) { err.textContent = "Enter passenger " + (i + 1) + " name."; return null; }
+      var p = { name: name };
+      if (withAgeGender) {
+        var age = Number($("#" + prefix + "Age" + i).value);
+        if (!(age >= 1 && age <= 120)) { err.textContent = "Enter valid age for passenger " + (i + 1) + "."; return null; }
+        p.age = age; p.gender = $("#" + prefix + "Gender" + i).value;
+      }
+      list.push(p);
+    }
+    return list;
+  }
+  function contactFields(prefix) {
+    return '<label>Phone <input id="' + prefix + 'Phone" inputmode="tel" placeholder="10-digit mobile"></label>' +
+      '<label>Email <input id="' + prefix + 'Email" type="email" placeholder="you@example.com"></label>';
+  }
+  function readContact(prefix, err) {
+    var phone = $("#" + prefix + "Phone").value.trim();
+    var email = $("#" + prefix + "Email").value.trim();
+    if (!validPhone(phone)) { err.textContent = "Enter a valid 10-digit Indian mobile number."; return null; }
+    if (!validEmail(email)) { err.textContent = "Enter a valid email or leave it blank."; return null; }
+    return { phone: phone, email: email };
+  }
+  function searchCard(title, sub, inner) {
+    return "<h2>" + title + '</h2><p class="muted">' + sub + "</p>" + DEMO +
+      '<form class="search-card glass travel-search">' + inner + "</form>";
+  }
+
+  /* ================= FLIGHTS ================= */
+  var flState = { results: [], flight: null, seats: [], pax: 1, date: null, cls: "Economy" };
+  function airportOptions() {
+    return T.airports.map(function (a) {
+      return '<option value="' + esc(a.city + " (" + a.code + ")") + '">' + esc(a.name) + "</option>";
+    }).join("");
+  }
+  function findAirport(v) {
+    v = (v || "").trim().toLowerCase();
+    return T.airports.filter(function (a) {
+      return (a.city + " (" + a.code + ")").toLowerCase() === v || a.code.toLowerCase() === v ||
+        a.city.toLowerCase() === v;
+    })[0] || null;
+  }
+  function renderFlights() {
+    $("#flightsApp").innerHTML = searchCard("Flights", T.airports.length +
+      " airports · " + T.airlines.length + " airlines · demo fares by distance",
+      '<div class="field grow"><label>From</label><input id="flFrom" list="airportList" value="Hyderabad (HYD)"></div>' +
+      '<div class="field grow"><label>To</label><input id="flTo" list="airportList" value="Delhi (DEL)"></div>' +
+      '<datalist id="airportList">' + airportOptions() + "</datalist>" +
+      '<div class="field"><label>Date</label><input type="date" id="flDate" value="' + A.todayStr(1) + '"></div>' +
+      '<div class="field small-field"><label>Passengers</label><select id="flPax">' +
+      [1,2,3,4,5,6].map(function (n) { return "<option>" + n + "</option>"; }).join("") + "</select></div>" +
+      '<div class="field"><label>Class</label><select id="flClass"><option>Economy</option>' +
+      "<option>Premium Economy</option><option>Business</option></select></div>" +
+      '<button type="submit" class="btn primary big" id="flSearchBtn">Search Flights</button>') +
+      '<p class="error" id="flSearchError" hidden></p>' +
+      '<div class="sort-bar glass" id="flBar" hidden><span id="flCount"></span>' +
+      '<label>Stops <select id="flStops"><option value="">Any</option><option value="0">Non-stop</option>' +
+      '<option value="1">1 stop</option></select></label>' +
+      '<label>Airline <select id="flAirline"><option value="">All airlines</option>' +
+      T.airlines.map(function (a) { return "<option>" + esc(a.name) + "</option>"; }).join("") + "</select></label>" +
+      '<label>Sort <select id="flSort"><option value="price">Cheapest</option>' +
+      '<option value="departure">Departure</option><option value="duration">Fastest</option></select></label></div>' +
+      '<div id="flResults" class="results"></div><div id="flDetail"></div>';
+    $("#flightsApp form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var err = $("#flSearchError"); err.hidden = true;
+      var from = findAirport($("#flFrom").value), to = findAirport($("#flTo").value);
+      if (!from || !to) { err.textContent = "Pick airports from the list."; err.hidden = false; return; }
+      if (from.code === to.code) { err.textContent = "From and To cannot be the same."; err.hidden = false; return; }
+      if (!$("#flDate").value) { err.textContent = "Choose a date."; err.hidden = false; return; }
+      flState.pax = Number($("#flPax").value); flState.date = $("#flDate").value;
+      flState.cls = $("#flClass").value;
+      var mult = flState.cls === "Business" ? 2.6 : flState.cls === "Premium Economy" ? 1.5 : 1;
+      flState.results = T.flightsForRoute(from.code, to.code).map(function (f) {
+        return Object.assign({}, f, { price: Math.round(f.price * mult) });
+      });
+      $("#flBar").hidden = false; $("#flDetail").innerHTML = "";
+      renderFlightResults();
+    });
+    ["flStops", "flAirline", "flSort"].forEach(function (id) {
+      document.addEventListener("change", function (e) {
+        if (e.target.id === id && flState.results.length) renderFlightResults();
+      });
+    });
+  }
+  function renderFlightResults() {
+    var stops = $("#flStops").value, airline = $("#flAirline").value, sort = $("#flSort").value;
+    var list = flState.results.filter(function (f) {
+      return (stops === "" || f.stops === Number(stops)) && (!airline || f.airline === airline);
+    }).sort(function (a, b) {
+      return sort === "departure" ? a.departureMins - b.departureMins
+        : sort === "duration" ? a.durationMins - b.durationMins : a.price - b.price;
+    });
+    $("#flCount").textContent = list.length + " flight(s) · " + flState.cls + " · demo";
+    $("#flResults").innerHTML = list.map(function (f) {
+      return '<article class="bus-card glass"><div><div class="op">' + esc(f.airline) + "</div>" +
+        '<div class="cat">' + esc(f.flightNo) + " · " + esc(f.fromAirport) + " → " + esc(f.toAirport) + "</div>" +
+        '<span class="muted">' + esc(f.baggage) + " · " + (f.refundable ? "Refundable" : "Non-refundable") + "</span></div>" +
+        '<div class="times"><div><strong>' + f.departure + "</strong><span>" + f.from + " " + esc(f.fromCity) + "</span></div>" +
+        '<div class="line"></div><div class="dur">' + f.duration + "<br>" +
+        (f.stops ? "1 stop · " + esc(f.stopCity) : "Non-stop") + '</div><div class="line"></div>' +
+        "<div><strong>" + f.arrival + (f.dayOffset ? " +" + f.dayOffset + "d" : "") + "</strong><span>" +
+        f.toCode + " " + esc(f.to) + "</span></div></div>" +
+        '<div class="fare-box"><div class="fare">' + money(f.price) + '</div><div class="per">per passenger</div>' +
+        '<button class="btn primary" data-fl-select="' + f.id + '" style="margin-top:10px">Select</button></div></article>';
+    }).join("") || '<p class="empty">No flights match filters.</p>';
+    $$("[data-fl-select]").forEach(function (btn) {
+      btn.addEventListener("click", function () { openFlight(btn.dataset.flSelect); });
+    });
+  }
+  function openFlight(id) {
+    var f = flState.results.filter(function (x) { return x.id === id; })[0];
+    if (!f) return;
+    flState.flight = f; flState.seats = [];
+    var seats = T.flightSeats(f, flState.date);
+    function total() {
+      var extra = flState.seats.reduce(function (sum, sid) {
+        var s = seats.filter(function (x) { return x.id === sid; })[0];
+        return sum + (s ? Math.max(0, s.fare - f.price) : 0);
+      }, 0);
+      return f.price * flState.pax + extra + Math.round(f.price * flState.pax * 0.05);
+    }
+    $("#flDetail").innerHTML = '<div class="glass card-pad mt"><h3>' + esc(f.airline) + " " +
+      esc(f.flightNo) + " · " + esc(f.from) + " → " + esc(f.to) + " · " +
+      A.prettyDate(flState.date) + "</h3>" +
+      '<p class="muted">Select ' + flState.pax + ' seat(s). Front/extra-legroom seats cost extra.</p>' +
+      '<div class="flight-seats" id="flSeatMap">' + seats.map(function (s) {
+        return '<button type="button" class="fseat' + (s.booked ? " booked" : "") +
+          (s.col === "C" ? " aisle" : "") + '" data-fl-seat="' + s.id + '"' +
+          (s.booked ? " disabled" : "") + ' title="' + s.id + (s.fare > f.price ? " +" + money(s.fare - f.price) : "") + '">' +
+          s.id + "</button>";
+      }).join("") + "</div>" +
+      '<p>Selected: <strong id="flSelSeats">None</strong> · Total (incl. 5% taxes/fees): <strong id="flTotal">' +
+      money(total()) + "</strong></p>" +
+      passengerFields("fl", flState.pax, true) + contactFields("fl") +
+      '<div id="flPayBox">' + payBox("fl", total()) + "</div></div>";
+    $$("[data-fl-seat]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var sid = btn.dataset.flSeat, i = flState.seats.indexOf(sid);
+        if (i >= 0) { flState.seats.splice(i, 1); btn.classList.remove("selected"); }
+        else if (flState.seats.length < flState.pax) { flState.seats.push(sid); btn.classList.add("selected"); }
+        else { A.toast("Select only " + flState.pax + " seat(s)"); return; }
+        $("#flSelSeats").textContent = flState.seats.join(", ") || "None";
+        $("#flTotal").textContent = money(total());
+        $("#flPayBtn").textContent = "Pay " + money(total()) + " (Demo)";
+      });
+    });
+    wirePay("fl", function (err) {
+      if (flState.seats.length !== flState.pax) { err.textContent = "Select " + flState.pax + " seat(s)."; return null; }
+      var pax = readPassengers("fl", flState.pax, true, err); if (!pax) return null;
+      var contact = readContact("fl", err); if (!contact) return null;
+      pax.forEach(function (p, i) { p.seat = flState.seats[i]; });
+      return { id: pnr("BUS360FLT"), type: "flight",
+        title: f.from + " → " + f.to,
+        meta: f.airline + " " + f.flightNo + " · " + flState.cls + " · Seats " + flState.seats.join(", "),
+        sub: f.fromCode + " → " + f.toCode + (f.stops ? " via " + f.stopCity : " non-stop"),
+        date: flState.date, departure: f.departure, arrival: f.arrival, dayOffset: f.dayOffset,
+        from: f.from, to: f.to, operator: f.airline, category: flState.cls,
+        seats: flState.seats.slice(), passengers: pax, phone: contact.phone, email: contact.email,
+        total: total(), details: { flightNo: f.flightNo, baggage: f.baggage } };
+    });
+    $("#flDetail").scrollIntoView({ behavior: "smooth" });
+  }
+
+  /* ================= TRAINS ================= */
+  var trState = { results: [], train: null, cls: "3A", pax: 1, date: null };
+  function stationOptions() {
+    return T.stations.map(function (s) {
+      return '<option value="' + esc(s.name + " (" + s.code + ")") + '">' + esc(s.city) + "</option>";
+    }).join("");
+  }
+  function findStation(v) {
+    v = (v || "").trim().toLowerCase();
+    return T.stations.filter(function (s) {
+      return (s.name + " (" + s.code + ")").toLowerCase() === v || s.code.toLowerCase() === v ||
+        s.city.toLowerCase() === v;
+    })[0] || null;
+  }
+  function renderTrains() {
+    $("#trainsApp").innerHTML = searchCard("Trains", T.stations.length +
+      " stations · classes SL/3A/2A/1A/CC/EC · demo availability (not IRCTC)",
+      '<div class="field grow"><label>From</label><input id="trFrom" list="stationList" value="Secunderabad Jn (SC)"></div>' +
+      '<div class="field grow"><label>To</label><input id="trTo" list="stationList" value="New Delhi (NDLS)"></div>' +
+      '<datalist id="stationList">' + stationOptions() + "</datalist>" +
+      '<div class="field"><label>Date</label><input type="date" id="trDate" value="' + A.todayStr(1) + '"></div>' +
+      '<div class="field"><label>Class</label><select id="trClass">' +
+      T.trainClasses.map(function (c) {
+        return '<option value="' + c.code + '"' + (c.code === "3A" ? " selected" : "") + ">" +
+          c.code + " · " + esc(c.name) + "</option>";
+      }).join("") + "</select></div>" +
+      '<div class="field small-field"><label>Passengers</label><select id="trPax">' +
+      [1,2,3,4,5,6].map(function (n) { return "<option>" + n + "</option>"; }).join("") + "</select></div>" +
+      '<button type="submit" class="btn primary big" id="trSearchBtn">Search Trains</button>') +
+      '<p class="error" id="trSearchError" hidden></p><div id="trResults" class="results"></div><div id="trDetail"></div>';
+    $("#trainsApp form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var err = $("#trSearchError"); err.hidden = true;
+      var from = findStation($("#trFrom").value), to = findStation($("#trTo").value);
+      if (!from || !to) { err.textContent = "Pick stations from the list."; err.hidden = false; return; }
+      if (from.code === to.code) { err.textContent = "From and To cannot be the same."; err.hidden = false; return; }
+      if (!$("#trDate").value) { err.textContent = "Choose a date."; err.hidden = false; return; }
+      trState.cls = $("#trClass").value; trState.pax = Number($("#trPax").value);
+      trState.date = $("#trDate").value;
+      trState.results = T.trainsForRoute(from.code, to.code);
+      $("#trDetail").innerHTML = "";
+      $("#trResults").innerHTML = trState.results.map(function (t) {
+        var clsObj = t.classes.filter(function (c) { return c.code === trState.cls; })[0];
+        var fare = clsObj ? clsObj.fare : null;
+        var avail = T.trainAvailability(t, trState.cls, trState.date);
+        return '<article class="bus-card glass"><div><div class="op">' + t.number + " " + esc(t.name) + "</div>" +
+          '<div class="cat">' + esc(t.kind) + " · runs " + esc(t.runsOn) + (t.pantry ? " · Pantry" : "") + "</div>" +
+          '<div class="amenities">' + t.classes.map(function (c) {
+            return "<span>" + c.code + " " + money(c.fare) + "</span>";
+          }).join("") + "</div></div>" +
+          '<div class="times"><div><strong>' + t.departure + "</strong><span>" + t.from + " " + esc(t.fromCity) + "</span></div>" +
+          '<div class="line"></div><div class="dur">' + t.duration + "<br>" + t.km + ' km</div><div class="line"></div>' +
+          "<div><strong>" + t.arrival + (t.dayOffset ? " +" + t.dayOffset + "d" : "") + "</strong><span>" +
+          t.toCode + " " + esc(t.toStation) + "</span></div></div>" +
+          '<div class="fare-box">' + (fare
+            ? '<div class="fare">' + money(fare) + '</div><div class="per">' + trState.cls +
+              ' per passenger</div><div class="avail ' + avail.status.toLowerCase() + '">' +
+              avail.label + ' (demo)</div><button class="btn primary" data-tr-select="' + t.id +
+              '" style="margin-top:10px">Book ' + trState.cls + "</button>"
+            : '<div class="muted">' + trState.cls + " not available on this train</div>") +
+          "</div></article>";
+      }).join("");
+      $$("[data-tr-select]").forEach(function (btn) {
+        btn.addEventListener("click", function () { openTrain(btn.dataset.trSelect); });
+      });
+    });
+  }
+  function openTrain(id) {
+    var t = trState.results.filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    trState.train = t;
+    var fare = t.classes.filter(function (c) { return c.code === trState.cls; })[0].fare;
+    var total = fare * trState.pax + 20 * trState.pax;
+    var avail = T.trainAvailability(t, trState.cls, trState.date);
+    $("#trDetail").innerHTML = '<div class="glass card-pad mt"><h3>' + t.number + " " + esc(t.name) +
+      " · " + esc(t.from) + " → " + esc(t.to) + " · " + A.prettyDate(trState.date) + "</h3>" +
+      '<p class="muted">Class ' + trState.cls + " · " + avail.label + " (demo) · " + money(fare) +
+      " + ₹20 service charge per passenger · Total <strong>" + money(total) + "</strong></p>" +
+      passengerFields("tr", trState.pax, true) + contactFields("tr") + payBox("tr", total) + "</div>";
+    wirePay("tr", function (err) {
+      var pax = readPassengers("tr", trState.pax, true, err); if (!pax) return null;
+      var contact = readContact("tr", err); if (!contact) return null;
+      return { id: pnr("BUS360TRN"), type: "train",
+        title: t.from + " → " + t.to,
+        meta: t.number + " " + t.name + " · " + trState.cls + " · " + avail.label,
+        sub: t.fromCode + " → " + t.toCode + " · " + t.duration,
+        date: trState.date, departure: t.departure, arrival: t.arrival, dayOffset: t.dayOffset,
+        from: t.from, to: t.to, operator: "Indian Railways (demo)", category: trState.cls,
+        seats: [], passengers: pax, phone: contact.phone, email: contact.email, total: total,
+        details: { trainNumber: t.number, trainName: t.name, availability: avail.label } };
+    });
+    $("#trDetail").scrollIntoView({ behavior: "smooth" });
+  }
+
+  /* ================= HOTELS ================= */
+  var htState = { results: [], hotel: null, city: null, checkin: null, checkout: null, guests: 2, rooms: 1, nights: 1 };
+  function hotelArt(h) {
+    return '<svg class="hotel-art" viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' +
+      esc(h.name) + '"><rect width="320" height="150" fill="hsl(' + h.hue + ',45%,88%)"/>' +
+      '<circle cx="268" cy="34" r="20" fill="#E85D26"/>' +
+      '<rect x="96" y="38" width="128" height="96" rx="8" fill="#FFFFFF" stroke="#E8E1D8"/>' +
+      '<rect x="96" y="38" width="128" height="18" rx="8" fill="#E85D26"/>' +
+      [0,1,2].map(function (r) {
+        return [0,1,2,3].map(function (c) {
+          return '<rect x="' + (110 + c * 28) + '" y="' + (66 + r * 22) + '" width="16" height="12" rx="2" fill="#D6A84B"/>';
+        }).join("");
+      }).join("") +
+      '<rect x="148" y="112" width="24" height="22" fill="#252525"/>' +
+      '<rect y="134" width="320" height="16" fill="#39845B" opacity=".55"/></svg>';
+  }
+  function renderHotels() {
+    $("#hotelsApp").innerHTML = searchCard("Hotels", T.hotelCities.length +
+      " cities · demo listings with room types & amenities",
+      '<div class="field grow"><label>City</label><input id="htCity" list="hotelCityList" value="Hyderabad"></div>' +
+      '<datalist id="hotelCityList">' + T.hotelCities.map(function (c) {
+        return '<option value="' + esc(c) + '">';
+      }).join("") + "</datalist>" +
+      '<div class="field"><label>Check-in</label><input type="date" id="htIn" value="' + A.todayStr(1) + '"></div>' +
+      '<div class="field"><label>Check-out</label><input type="date" id="htOut" value="' + A.todayStr(2) + '"></div>' +
+      '<div class="field small-field"><label>Guests</label><select id="htGuests">' +
+      [1,2,3,4,5,6].map(function (n) { return "<option" + (n === 2 ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></div>" +
+      '<div class="field small-field"><label>Rooms</label><select id="htRooms">' +
+      [1,2,3,4].map(function (n) { return "<option>" + n + "</option>"; }).join("") + "</select></div>" +
+      '<button type="submit" class="btn primary big" id="htSearchBtn">Search Hotels</button>') +
+      '<p class="error" id="htSearchError" hidden></p>' +
+      '<div class="sort-bar glass" id="htBar" hidden><span id="htCount"></span>' +
+      '<label>Max price/night <select id="htMax"><option value="99999">Any</option><option value="2000">₹2,000</option>' +
+      '<option value="3500">₹3,500</option><option value="6000">₹6,000</option></select></label>' +
+      '<label>Min rating <select id="htRating"><option value="0">Any</option><option value="4">4.0+</option>' +
+      '<option value="4.5">4.5+</option></select></label>' +
+      '<label>Sort <select id="htSort"><option value="price">Cheapest</option>' +
+      '<option value="rating">Top rated</option></select></label></div>' +
+      '<div id="htResults" class="results"></div><div id="htDetail"></div>';
+    $("#hotelsApp form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var err = $("#htSearchError"); err.hidden = true;
+      var city = $("#htCity").value.trim();
+      var match = T.hotelCities.filter(function (c) { return c.toLowerCase() === city.toLowerCase(); })[0];
+      if (!match) { err.textContent = "Pick a city from the list."; err.hidden = false; return; }
+      var ci = $("#htIn").value, co = $("#htOut").value;
+      if (!ci || !co || co <= ci) { err.textContent = "Check-out must be after check-in."; err.hidden = false; return; }
+      htState.city = match; htState.checkin = ci; htState.checkout = co;
+      htState.guests = Number($("#htGuests").value); htState.rooms = Number($("#htRooms").value);
+      htState.nights = Math.round((new Date(co) - new Date(ci)) / 86400000);
+      htState.results = T.hotelsForCity(match);
+      $("#htBar").hidden = false; $("#htDetail").innerHTML = "";
+      renderHotelResults();
+    });
+    ["htMax", "htRating", "htSort"].forEach(function (id) {
+      document.addEventListener("change", function (e) {
+        if (e.target.id === id && htState.results.length) renderHotelResults();
+      });
+    });
+  }
+  function renderHotelResults() {
+    var max = Number($("#htMax").value), minR = Number($("#htRating").value), sort = $("#htSort").value;
+    var list = htState.results.filter(function (h) { return h.pricePerNight <= max && h.rating >= minR; })
+      .sort(function (a, b) { return sort === "rating" ? b.rating - a.rating : a.pricePerNight - b.pricePerNight; });
+    $("#htCount").textContent = list.length + " hotel(s) in " + htState.city + " · " +
+      htState.nights + " night(s) · demo";
+    $("#htResults").innerHTML = list.map(function (h) {
+      return '<article class="hotel-card glass">' + hotelArt(h) + "<div><div class='op'>" + esc(h.name) +
+        "</div><div class='cat'>" + "★".repeat(h.stars) + " · " + esc(h.area) + ", " + esc(h.city) + "</div>" +
+        "<span class='rating'>★ " + h.rating.toFixed(1) + "</span> <span class='muted'>" +
+        h.ratingCount.toLocaleString("en-IN") + " reviews</span>" +
+        "<div class='amenities'>" + h.amenities.map(function (a) { return "<span>" + esc(a) + "</span>"; }).join("") + "</div></div>" +
+        '<div class="fare-box"><div class="fare">' + money(h.pricePerNight) + '</div><div class="per">per night · ' +
+        money(h.pricePerNight * htState.nights * htState.rooms) + " total</div>" +
+        '<button class="btn primary" data-ht-select="' + h.id + '" style="margin-top:10px">View Rooms</button></div></article>';
+    }).join("") || '<p class="empty">No hotels match filters.</p>';
+    $$("[data-ht-select]").forEach(function (btn) {
+      btn.addEventListener("click", function () { openHotel(btn.dataset.htSelect); });
+    });
+  }
+  function openHotel(id) {
+    var h = htState.results.filter(function (x) { return x.id === id; })[0];
+    if (!h) return;
+    htState.hotel = h;
+    function total() {
+      var room = h.rooms[Number((document.querySelector("input[name=htRoom]:checked") || {}).value || 0)];
+      var base = room.price * htState.nights * htState.rooms;
+      return base + Math.round(base * 0.12);
+    }
+    $("#htDetail").innerHTML = '<div class="glass card-pad mt"><h3>' + esc(h.name) + " · " +
+      esc(h.area) + ", " + esc(h.city) + "</h3>" + hotelArt(h) +
+      '<p class="muted">' + A.prettyDate(htState.checkin) + " → " + A.prettyDate(htState.checkout) +
+      " · " + htState.nights + " night(s) · " + htState.guests + " guest(s) · " + htState.rooms +
+      " room(s) · Check-in 12 PM, check-out 11 AM</p>" +
+      h.rooms.map(function (r, i) {
+        return '<label class="room-option"><input type="radio" name="htRoom" value="' + i + '"' +
+          (i === 0 ? " checked" : "") + "> <strong>" + esc(r.type) + "</strong> · " + esc(r.size) +
+          " · " + esc(r.bed) + " · " + (r.breakfast ? "Breakfast included" : "Room only") + " · " +
+          (r.refundable ? "Free cancellation (demo)" : "Non-refundable") + " · <strong>" +
+          money(r.price) + "/night</strong></label>";
+      }).join("") +
+      '<label>Guest name <input id="htGuestName" placeholder="Full name"></label>' +
+      contactFields("ht") +
+      '<p>Total incl. 12% taxes: <strong id="htTotal">' + money(total()) + "</strong></p>" +
+      '<div id="htPayBox">' + payBox("ht", total()) + "</div></div>";
+    $$("input[name=htRoom]").forEach(function (r) {
+      r.addEventListener("change", function () {
+        $("#htTotal").textContent = money(total());
+        $("#htPayBtn").textContent = "Pay " + money(total()) + " (Demo)";
+      });
+    });
+    wirePay("ht", function (err) {
+      var name = $("#htGuestName").value.trim();
+      if (name.length < 2) { err.textContent = "Enter guest name."; return null; }
+      var contact = readContact("ht", err); if (!contact) return null;
+      var room = h.rooms[Number(document.querySelector("input[name=htRoom]:checked").value)];
+      return { id: pnr("BUS360HTL"), type: "hotel",
+        title: h.name + ", " + h.city,
+        meta: room.type + " · " + htState.rooms + " room(s) · " + htState.guests + " guest(s)",
+        sub: "Check-in " + htState.checkin + " · Check-out " + htState.checkout,
+        date: htState.checkin, departure: "12:00 PM check-in", arrival: "11:00 AM check-out",
+        from: h.city, to: h.city, operator: h.name, category: room.type, seats: [],
+        passengers: [{ name: name }], phone: contact.phone, email: contact.email, total: total(),
+        details: { area: h.area, nights: htState.nights, checkout: htState.checkout, breakfast: room.breakfast } };
+    });
+    $("#htDetail").scrollIntoView({ behavior: "smooth" });
+  }
+
+  /* ================= METRO ================= */
+  var mtState = { system: T.metros[0], route: null, from: null, to: null };
+  function stationList(system) {
+    var seen = {}, out = [];
+    system.lines.forEach(function (l) { l.stations.forEach(function (s) {
+      if (!seen[s]) { seen[s] = true; out.push(s); }
+    }); });
+    return out.sort();
+  }
+  function renderMetro() {
+    $("#metroApp").innerHTML = searchCard("Metro", T.metros.length +
+      " metro systems · " + T.metros.reduce(function (n, m) { return n + stationList(m).length; }, 0) +
+      " stations · demo ticket, NOT valid for travel",
+      '<div class="field"><label>City / System</label><select id="mtCity">' +
+      T.metros.map(function (m, i) {
+        return '<option value="' + i + '">' + esc(m.city) + " · " + esc(m.name) + "</option>";
+      }).join("") + "</select></div>" +
+      '<div class="field grow"><label>From station</label><input id="mtFrom" list="mtStationList" value="Miyapur"></div>' +
+      '<div class="field grow"><label>To station</label><input id="mtTo" list="mtStationList" value="LB Nagar"></div>' +
+      '<datalist id="mtStationList"></datalist>' +
+      '<div class="field"><label>Date</label><input type="date" id="mtDate" value="' + A.todayStr(0) + '"></div>' +
+      '<div class="field small-field"><label>Passengers</label><select id="mtPax">' +
+      [1,2,3,4,5,6].map(function (n) { return "<option>" + n + "</option>"; }).join("") + "</select></div>" +
+      '<div class="field"><label>Ticket type</label><select id="mtType">' +
+      '<option value="single">Single journey</option><option value="return">Return</option>' +
+      '<option value="daypass">Day pass</option><option value="smartcard">Smart-card recharge</option></select></div>' +
+      '<button type="submit" class="btn primary big" id="mtSearchBtn">Find Route &amp; Fare</button>') +
+      '<p class="error" id="mtSearchError" hidden></p><div id="mtLines"></div><div id="mtDetail"></div>';
+    function fillStations() {
+      $("#mtStationList").innerHTML = stationList(mtState.system).map(function (s) {
+        return '<option value="' + esc(s) + '">';
+      }).join("");
+      $("#mtLines").innerHTML = '<div class="glass card-pad mt"><h3>' + esc(mtState.system.name) +
+        " lines</h3>" + mtState.system.lines.map(function (l) {
+          return '<p><span class="line-dot" style="background:' + l.color + '"></span><strong>' +
+            esc(l.name) + "</strong> · " + esc(l.stations[0]) + " ↔ " +
+            esc(l.stations[l.stations.length - 1]) + " · " + l.stations.length + " stations</p>";
+        }).join("") + "</div>";
+    }
+    fillStations();
+    $("#mtCity").addEventListener("change", function () {
+      mtState.system = T.metros[Number(this.value)];
+      var sts = stationList(mtState.system);
+      $("#mtFrom").value = mtState.system.lines[0].stations[0];
+      $("#mtTo").value = mtState.system.lines[0].stations[mtState.system.lines[0].stations.length - 1];
+      fillStations();
+    });
+    $("#metroApp form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var err = $("#mtSearchError"); err.hidden = true;
+      var from = $("#mtFrom").value.trim(), to = $("#mtTo").value.trim();
+      var route = T.metroRoute(mtState.system, from, to);
+      if (!route) { err.textContent = "Pick two different stations from the list."; err.hidden = false; return; }
+      if (!$("#mtDate").value) { err.textContent = "Choose a date."; err.hidden = false; return; }
+      mtState.route = route; mtState.from = from; mtState.to = to;
+      var pax = Number($("#mtPax").value), type = $("#mtType").value, date = $("#mtDate").value;
+      var unit = type === "return" ? route.fare * 2 : type === "daypass" ? 150
+        : type === "smartcard" ? 200 : route.fare;
+      var total = unit * pax;
+      var typeName = { single: "Single journey", return: "Return", daypass: "Day pass",
+        smartcard: "Smart-card recharge" }[type];
+      $("#mtDetail").innerHTML = '<div class="glass card-pad mt"><h3>' + esc(from) + " → " + esc(to) +
+        " · " + esc(mtState.system.name) + "</h3>" +
+        '<p class="muted">' + route.stops + " stop(s) · ~" + route.travelMins + " min · Lines: " +
+        route.linesUsed.map(esc).join(", ") +
+        (route.interchanges.length ? " · Change at " + route.interchanges.map(esc).join(", ") : " · Direct, no change") +
+        "</p>" +
+        '<div class="metro-path">' + route.path.map(function (s, i) {
+          var cls = (i === 0 || i === route.path.length - 1) ? "endpoint"
+            : route.interchanges.indexOf(s) >= 0 ? "interchange" : "";
+          return '<span class="metro-stop ' + cls + '">' + esc(s) + "</span>";
+        }).join('<span class="metro-arrow">→</span>') + "</div>" +
+        "<p>" + typeName + " · " + money(unit) + " × " + pax + " passenger(s) = <strong>" +
+        money(total) + "</strong> · " + A.prettyDate(date) + "</p>" +
+        '<label>Passenger name <input id="mtName" placeholder="Full name"></label>' +
+        contactFields("mt") + payBox("mt", total) + "</div>";
+      wirePay("mt", function (err2) {
+        var name = $("#mtName").value.trim();
+        if (name.length < 2) { err2.textContent = "Enter passenger name."; return null; }
+        var contact = readContact("mt", err2); if (!contact) return null;
+        return { id: pnr("BUS360MTR"), type: "metro",
+          title: from + " → " + to,
+          meta: mtState.system.name + " · " + typeName + " · " + pax + " passenger(s)",
+          sub: route.stops + " stops · ~" + route.travelMins + " min" +
+            (route.interchanges.length ? " · Change at " + route.interchanges.join(", ") : ""),
+          date: date, departure: "", arrival: "", from: from, to: to,
+          operator: mtState.system.name, category: typeName, seats: [],
+          passengers: [{ name: name }], phone: contact.phone, email: contact.email, total: total,
+          details: { city: mtState.system.city, stops: route.stops, travelMins: route.travelMins,
+            interchanges: route.interchanges, ticketType: type } };
+      });
+      $("#mtDetail").scrollIntoView({ behavior: "smooth" });
+    });
+  }
+
+  /* ================= GOVT RTC ================= */
+  function renderGovt() {
+    $("#govtApp").innerHTML = "<h2>State Government Buses</h2>" +
+      '<p class="muted">' + T.govtOperators.length +
+      " state/UT transport corporations · bookable in bus search with the Government filter</p>" + DEMO +
+      '<input id="gvSearch" class="search-input" placeholder="Search state or RTC… e.g. Telangana, APSRTC">' +
+      '<div id="gvGrid" class="govt-grid mt"></div>';
+    function draw(q) {
+      q = (q || "").toLowerCase();
+      $("#gvGrid").innerHTML = T.govtOperators.filter(function (g) {
+        return !q || (g.name + " " + g.state).toLowerCase().indexOf(q) >= 0;
+      }).map(function (g) {
+        return '<article class="govt-card glass"><span class="govt-badge">GOVT</span>' +
+          "<h3>" + esc(g.name) + "</h3><p class='muted'>" + esc(g.state) + " · Hub: " + esc(g.hub) + "</p>" +
+          "<div class='amenities'>" + g.services.map(function (s) { return "<span>" + esc(s) + "</span>"; }).join("") + "</div>" +
+          '<button class="btn primary small" data-gv-book="' + esc(g.name) + '" data-gv-hub="' +
+          esc(g.hub) + '">Book ' + esc(g.name) + " buses</button></article>";
+      }).join("") || '<p class="empty">No RTC matches.</p>';
+      $$("[data-gv-book]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var hub = btn.dataset.gvHub;
+          var dest = hub === "Hyderabad" ? "Bengaluru" : hub === "Bengaluru" ? "Hyderabad"
+            : hub === "Delhi" ? "Jaipur" : "Hyderabad";
+          $("#fromCity").value = hub; $("#toCity").value = dest;
+          if (!$("#travelDate").value) $("#travelDate").value = A.todayStr(1);
+          A.doSearch();
+          var govtBox = document.querySelector('.f-govt[value="govt"]');
+          if (govtBox) { govtBox.checked = true; A.applyFilters(); }
+          A.toast("Showing government buses from " + hub);
+        });
+      });
+    }
+    draw("");
+    $("#gvSearch").addEventListener("input", function () { draw(this.value); });
+  }
+
+  /* ================= unified ticket ================= */
+  function qrPattern(seed) {
+    var h = T.hashStr(seed), cells = "";
+    for (var i = 0; i < 144; i++) {
+      h = (h * 1103515245 + 12345) % 2147483648;
+      cells += '<i class="' + (h % 2 ? "on" : "") + '"></i>';
+    }
+    return '<div class="qr-demo" aria-label="Demo QR pattern">' + cells + "</div>";
+  }
+  function ticketHtml(b) {
+    var rows = [
+      ["Type", (b.type || "bus").toUpperCase()], ["Journey", b.title || (b.from + " → " + b.to)],
+      ["Date", A.prettyDate(b.date)],
+      ["Details", b.meta || ""], ["Info", b.sub || ""],
+      ["Passengers", (b.passengers || []).map(function (p) {
+        return p.name + (p.age ? " (" + p.age + ", " + (p.gender || "") + ")" : "") +
+          (p.seat ? " · Seat " + p.seat : "");
+      }).join(", ")],
+      ["Total paid (demo)", money(b.total) + " · " + String(b.paymentMethod || "").toUpperCase()],
+      ["Transaction", b.txnId || ""]
+    ];
+    if (b.departure) rows.splice(3, 0, ["Departure", b.departure +
+      (b.arrival ? " → " + b.arrival + (b.dayOffset ? " (+" + b.dayOffset + " day)" : "") : "")]);
+    return '<div class="ticket"><div class="pnr">' + esc(b.id) + "</div>" +
+      '<p class="demo-note"><strong>DEMO TICKET — NOT VALID FOR TRAVEL.</strong> ' +
+      "No real booking was made.</p>" +
+      '<div class="ticket-grid">' + rows.map(function (r) {
+        return "<div><span>" + esc(r[0]) + "</span><strong>" + esc(r[1]) + "</strong></div>";
+      }).join("") + "</div>" +
+      (b.type === "metro" ? qrPattern(b.id) +
+        '<p class="muted center">Demo QR-style pattern only — scanners will not accept it.</p>' : "") +
+      "</div>";
+  }
+
+  renderGovt(); renderFlights(); renderTrains(); renderHotels(); renderMetro();
+  window.BUS360_TRAVEL_UI = { ticketHtml: ticketHtml };
 })();
