@@ -131,6 +131,7 @@
     }).join("");
     renderCities("");
     renderRecent();
+    wireLocationButton();
     updateAuthUI(); updateBookingCount();
   }
   function renderCities(q) {
@@ -167,6 +168,128 @@
   $("#swapBtn").addEventListener("click", function () {
     var f = $("#fromCity"), t = $("#toCity"), tmp = f.value; f.value = t.value; t.value = tmp;
   });
+  /* ---------- current location ---------- */
+  var lastLocation = load("lastLocation", null);
+  function nearestOf(list, lat, lng, getLat, getLng) {
+    var best = null;
+    list.forEach(function (item) {
+      var km = D.haversineKm(lat, lng, getLat(item), getLng(item));
+      if (!best || km < best.km) best = { item: item, km: Math.round(km * 10) / 10 };
+    });
+    return best;
+  }
+  function renderNear(loc) {
+    if (!loc || !loc.city) return;
+    var wrap = $("#nearWrap"); if (!wrap) return;
+    wrap.hidden = false;
+    $("#nearTitle").textContent = "Near you · " + loc.city;
+    var pts = D.pointsFor(loc.city, 9 * 60, "boarding");
+    $("#nearBoarding").innerHTML = "<strong>Nearby boarding points:</strong> " +
+      pts.map(function (pt) { return esc(pt.name); }).join(" · ");
+    var dests = D.popularDestinations.filter(function (d) { return d !== loc.city; }).slice(0, 4);
+    $("#nearRoutes").innerHTML = dests.map(function (d) {
+      var buses = routeBuses(loc.city, d);
+      var min = buses.length ? Math.min.apply(null, buses.map(function (b) { return b.price; })) : null;
+      return '<button class="route-card" data-near-route="' + esc(loc.city) + "|" + esc(d) + '">' +
+        "<strong>" + esc(loc.city) + " → " + esc(d) + "</strong><br>" +
+        '<span class="muted">' + buses.length + " buses" +
+        (min ? ' · from <span class="price">' + money(min) + "</span>" : "") + "</span></button>";
+    }).join("");
+    $$("#nearRoutes [data-near-route]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var parts = b.dataset.nearRoute.split("|");
+        $("#fromCity").value = parts[0]; $("#toCity").value = parts[1];
+        if (!$("#travelDate").value) $("#travelDate").value = todayStr(1);
+        doSearch();
+      });
+    });
+  }
+  function applyLocation(loc, opts) {
+    opts = opts || {};
+    lastLocation = loc; save("lastLocation", loc);
+    if (opts.fillFrom !== false) {
+      $("#fromCity").value = loc.city;
+      if ($("#toCity").value === loc.city) {
+        $("#toCity").value = loc.city === "Bengaluru" ? "Hyderabad" : "Bengaluru";
+      }
+    }
+    var bits = ["📍 " + (loc.area ? loc.area + ", " : "") + loc.city + ", " + loc.state];
+    if (loc.km != null && loc.km > 1) bits.push("nearest BUS360 city ~" + loc.km + " km away");
+    if (loc.accuracy != null) bits.push("±" + Math.round(loc.accuracy) + " m");
+    var status = $("#locStatus");
+    if (status) status.textContent = bits.join(" · ") +
+      (loc.accuracy != null && loc.accuracy > 1000
+        ? " · Low accuracy — on iPhone enable Settings → Privacy → Location Services → Precise Location for exact area."
+        : "");
+    var btn = $("#locBtn");
+    if (btn) btn.innerHTML = "📍 Refresh my location";
+    renderNear(loc);
+  }
+  function reverseGeocodeArea(lat, lng) {
+    if (!window.fetch) return Promise.resolve(null);
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4000) : null;
+    return fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" +
+      lat + "&longitude=" + lng + "&localityLanguage=en",
+      ctrl ? { signal: ctrl.signal } : undefined)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (timer) clearTimeout(timer);
+        if (!j) return null;
+        return j.locality || j.city || null;
+      })
+      .catch(function () { if (timer) clearTimeout(timer); return null; });
+  }
+  /* cb(loc|null, errorMessage|null). Never blocks manual search. */
+  function detectLocation(cb) {
+    if (!navigator.geolocation) {
+      cb(null, "Location is not supported in this browser — please type your city manually.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var lat = pos.coords.latitude, lng = pos.coords.longitude;
+      var near = D.nearestCity(lat, lng);
+      if (!near) { cb(null, "Could not match your location to a BUS360 city — please type it manually."); return; }
+      reverseGeocodeArea(lat, lng).then(function (area) {
+        cb({ city: near.city, state: near.state, km: near.km, area: area,
+             lat: lat, lng: lng, accuracy: pos.coords.accuracy, at: Date.now() }, null);
+      });
+    }, function (err) {
+      var msg = err && err.code === 1
+        ? "Location permission denied — no problem, type your city manually, or allow location in browser settings and tap again."
+        : "Could not detect your location — please type your city manually.";
+      cb(null, msg);
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  }
+  function wireLocationButton() {
+    var btn = $("#locBtn"); if (!btn) return;
+    if (lastLocation && lastLocation.city) {
+      applyLocation(lastLocation, { fillFrom: true });
+      var status = $("#locStatus");
+      if (status) status.textContent = "Last location: " + status.textContent.replace(/^📍 /, "");
+    }
+    btn.addEventListener("click", function () {
+      btn.disabled = true; btn.textContent = "📍 Detecting location…";
+      detectLocation(function (loc, errMsg) {
+        btn.disabled = false;
+        if (!loc) {
+          btn.innerHTML = "📍 Use my current location";
+          var status = $("#locStatus");
+          if (status) status.textContent = errMsg;
+          toast("Location not detected — manual search still works");
+          return;
+        }
+        applyLocation(loc);
+        toast("From city set to " + loc.city);
+      });
+    });
+  }
+  window.BUS360_LOCATION = { detect: detectLocation, nearestCity: D.nearestCity,
+    apply: applyLocation, last: function () { return lastLocation; } };
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+
 
   /* ---------- search & results ---------- */
   function findCity(name) {
@@ -603,7 +726,9 @@
   /* ---------- ticket & my bookings ---------- */
   function ticketHtml(b) {
     if (b.type && b.type !== "bus" && window.BUS360_TRAVEL_UI) return window.BUS360_TRAVEL_UI.ticketHtml(b);
-    return '<div class="ticket"><div class="pnr">' + esc(b.id) + "</div>" +
+    return '<div class="ticket"><div class="ticket-brand"><img src="logo.svg" alt="" width="34" height="34">' +
+      "<strong>BUS<em>360</em></strong></div>" +
+      '<div class="pnr">' + esc(b.id) + "</div>" +
       "<p class='muted'>" + esc(b.operator) + " · " + esc(b.category) + " · " + esc(b.busNumber) + "</p>" +
       '<div class="ticket-grid">' +
       "<div><span>Route</span><strong>" + esc(b.from) + " → " + esc(b.to) + "</strong></div>" +
@@ -1474,7 +1599,9 @@
     ];
     if (b.departure) rows.splice(3, 0, ["Departure", b.departure +
       (b.arrival ? " → " + b.arrival + (b.dayOffset ? " (+" + b.dayOffset + " day)" : "") : "")]);
-    return '<div class="ticket"><div class="pnr">' + esc(b.id) + "</div>" +
+    return '<div class="ticket"><div class="ticket-brand"><img src="logo.svg" alt="" width="34" height="34">' +
+      "<strong>BUS<em>360</em></strong></div>" +
+      '<div class="pnr">' + esc(b.id) + "</div>" +
       '<p class="demo-note"><strong>DEMO TICKET — NOT VALID FOR TRAVEL.</strong> ' +
       "No real booking was made.</p>" +
       '<div class="ticket-grid">' + rows.map(function (r) {
@@ -1485,6 +1612,74 @@
       "</div>";
   }
 
+
+  /* ---- near-me buttons for travel search forms ---- */
+  function nearestItem(list, lat, lng) {
+    var best = null;
+    list.forEach(function (it) {
+      if (it.lat == null || it.lng == null) return;
+      var km = window.BUS360_DATA.haversineKm(lat, lng, it.lat, it.lng);
+      if (!best || km < best.km) best = { item: it, km: Math.round(km) };
+    });
+    return best;
+  }
+  function addNearButton(appSel, label, onLoc) {
+    var form = $(appSel + " form"); if (!form) return;
+    var bar = document.createElement("div");
+    bar.className = "loc-bar";
+    bar.innerHTML = '<button type="button" class="btn outline loc-btn">📍 ' + label +
+      '</button><span class="loc-status" role="status"></span>';
+    form.parentNode.insertBefore(bar, form.nextSibling);
+    var btn = bar.querySelector("button"), status = bar.querySelector(".loc-status");
+    btn.addEventListener("click", function () {
+      btn.disabled = true; btn.textContent = "📍 Detecting location…";
+      window.BUS360_LOCATION.detect(function (loc, errMsg) {
+        btn.disabled = false; btn.innerHTML = "📍 " + label;
+        if (!loc) { status.textContent = errMsg; return; }
+        status.textContent = onLoc(loc) || "";
+      });
+    });
+  }
+  function addNearButtons() {
+    if (!window.BUS360_LOCATION) return;
+    addNearButton("#flightsApp", "Use my current location", function (loc) {
+      var n = nearestItem(T.airports, loc.lat, loc.lng);
+      if (!n) return "";
+      $("#flFrom").value = n.item.city + " (" + n.item.code + ")";
+      if ($("#flTo").value === $("#flFrom").value) $("#flTo").value = "Delhi (DEL)";
+      return "📍 Nearest airport: " + n.item.city + " (" + n.item.code + ") · ~" + n.km + " km";
+    });
+    addNearButton("#trainsApp", "Use my current location", function (loc) {
+      var n = nearestItem(T.stations, loc.lat, loc.lng);
+      if (!n) return "";
+      $("#trFrom").value = n.item.name + " (" + n.item.code + ")";
+      if ($("#trTo").value === $("#trFrom").value) $("#trTo").value = "New Delhi (NDLS)";
+      return "📍 Nearest station: " + n.item.name + " (" + n.item.code + ") · ~" + n.km + " km";
+    });
+    addNearButton("#hotelsApp", "Hotels near me", function (loc) {
+      var cities = T.hotelCities.map(function (name) {
+        return window.BUS360_DATA.cities.filter(function (c) { return c.name === name; })[0];
+      }).filter(Boolean);
+      var n = nearestItem(cities, loc.lat, loc.lng);
+      if (!n) return "";
+      $("#htCity").value = n.item.name;
+      return "📍 Nearest hotel city: " + n.item.name + " · ~" + n.km + " km";
+    });
+    addNearButton("#metroApp", "Metro near me", function (loc) {
+      var systems = T.metros.map(function (m, i) {
+        var c = window.BUS360_DATA.cities.filter(function (x) { return x.name === m.city; })[0];
+        return c ? { idx: i, name: m.name, city: m.city, lat: c.lat, lng: c.lng } : null;
+      }).filter(Boolean);
+      var n = nearestItem(systems, loc.lat, loc.lng);
+      if (!n) return "";
+      var sel = $("#mtCity");
+      sel.value = String(n.item.idx);
+      sel.dispatchEvent(new Event("change"));
+      return "📍 Nearest metro: " + n.item.name + " (" + n.item.city + ") · ~" + n.km + " km";
+    });
+  }
+
   renderGovt(); renderFlights(); renderTrains(); renderHotels(); renderMetro();
+  addNearButtons();
   window.BUS360_TRAVEL_UI = { ticketHtml: ticketHtml };
 })();

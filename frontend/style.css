@@ -331,3 +331,20 @@ footer .muted{color:#a8a29a}
 .qr-demo i{width:14px;height:14px;background:#F8F6F2}
 .qr-demo i.on{background:#252525}
 @media(max-width:820px){.hotel-card{grid-template-columns:1fr}.flight-seats{grid-template-columns:repeat(6,40px)}}
+
+/* BUS360 logo + current location */
+.brand-logo{width:44px;height:44px;border-radius:12px;box-shadow:0 8px 20px rgba(232,93,38,.35);flex:0 0 auto}
+.footer-brand{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.footer-logo{width:36px;height:36px;border-radius:10px}
+.ticket-brand{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.ticket-brand img{border-radius:9px}
+.ticket-brand strong{font-size:1.15rem;font-weight:900;letter-spacing:.02em;color:#252525}
+.ticket-brand em{font-style:normal;color:#E85D26}
+.loc-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 4px;text-align:left}
+.hero .loc-bar{justify-content:center}
+.loc-btn{border-radius:999px;font-weight:800}
+.loc-btn:disabled{opacity:.65;cursor:wait}
+.loc-status{color:#77736F;font-size:.92rem;font-weight:600}
+.near-wrap{margin:16px auto 4px;padding:18px;text-align:left;max-width:920px}
+.near-wrap h3{margin-bottom:6px}
+.near-routes{margin-top:12px}

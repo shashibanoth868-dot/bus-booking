@@ -23,6 +23,17 @@ plus a Node.js + Express REST API with a SQLite database.
 - **Homepage** — hero search (From / To / Journey Date / Return Date /
   Passengers), swap cities, city autocomplete, recent searches, popular
   destinations, popular routes, offers, featured operators.
+- **Current location** — “Use my current location” in bus search (and
+  near-me buttons in Flights / Trains / Hotels / Metro): browser
+  geolocation with permission-denied fallback (manual search always works),
+  nearest supported city from city coordinates, detected area + accuracy,
+  nearby boarding points and near-me routes, last location remembered in
+  localStorage with a refresh button. Works on the HTTPS GitHub Pages site;
+  on iPhone enable Precise Location for exact area.
+- **BUS360 logo / PWA** — orange rounded badge with a stylised bus front,
+  360° orbit arrow and road curve (`frontend/logo.svg`), used in the header,
+  footer, tickets, favicon, apple-touch-icon and PWA manifest icons
+  (192 / 512 / maskable) with a network-first service worker.
 - **India-wide data** — 106 cities across 34 states/UTs, 49 operators (12 private + **37 state government RTCs**),
   **buses on all 11,130 city-pair routes** — 250 curated demo buses on
   63 popular routes plus deterministic generated demo buses (6–8 per route,

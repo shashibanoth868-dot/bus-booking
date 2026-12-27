@@ -298,6 +298,29 @@
     return routeCache[key];
   }
 
+  /* Nearest supported city to a lat/lng (haversine). Returns
+     { city, state, km } or null for invalid input. */
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    var rad = Math.PI / 180;
+    var dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
+      Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  function nearestCity(lat, lng) {
+    if (typeof lat !== "number" || typeof lng !== "number" ||
+        !isFinite(lat) || !isFinite(lng) ||
+        lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    var best = null;
+    CITIES.forEach(function (c) {
+      if (c.lat == null || c.lng == null) return;
+      var km = haversineKm(lat, lng, c.lat, c.lng);
+      if (!best || km < best.km) best = { city: c.name, state: c.state, km: Math.round(km * 10) / 10 };
+    });
+    return best;
+  }
+
   function pointsFor(city, baseMins, kind) {
     var names = kind === "boarding"
       ? [city + " Central Bus Stand", city + " Railway Station Gate", city + " Bypass Highway Point", city + " City Centre Pickup"]
@@ -363,6 +386,7 @@
     popularDestinations: POPULAR_DESTINATIONS, faqs: FAQS,
     pointsFor: pointsFor, seatMap: seatMap, fmtTime: fmtTime, hashStr: hashStr,
     busesForRoute: busesForRoute, distanceKm: distanceKm,
+    nearestCity: nearestCity, haversineKm: haversineKm,
     govtOperators: GOVT, privateOperators: PRIVATE_OPERATORS,
     coverage: { cities: CITIES.length,
       routes: CITIES.length * (CITIES.length - 1),

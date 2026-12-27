@@ -8,13 +8,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261227-travel1">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#E85D26">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css?v=20261227-location1">
 </head>
 <body>
 <header class="topbar">
   <div class="topbar-inner">
     <button class="brand" data-nav="home" aria-label="BUS360 home">
-      <span class="brand-mark">360</span><span class="brand-text">BUS<em>360</em></span>
+      <img class="brand-logo" src="logo.svg" alt="" width="44" height="44"><span class="brand-text">BUS<em>360</em></span>
     </button>
     <nav class="main-nav" id="mainNav">
       <button data-nav="home" class="nav-btn active">Home</button>
@@ -104,6 +109,15 @@
         </div>
         <button type="submit" class="btn primary big">Search Buses</button>
       </form>
+      <div class="loc-bar">
+        <button type="button" id="locBtn" class="btn outline loc-btn">📍 Use my current location</button>
+        <span id="locStatus" class="loc-status" role="status"></span>
+      </div>
+      <div id="nearWrap" class="near-wrap glass" hidden>
+        <h3 id="nearTitle">Near you</h3>
+        <p id="nearBoarding" class="muted"></p>
+        <div id="nearRoutes" class="route-grid near-routes"></div>
+      </div>
       <p id="searchError" class="error" hidden></p>
       <div id="recentWrap" class="recent" hidden>
         <span>Recent searches:</span><span id="recentList"></span>
@@ -393,13 +407,13 @@
 </main>
 
 <footer>
-  <p><strong>BUS360</strong> · Your Journey, Your Seat, Your Experience.</p>
+  <p class="footer-brand"><img class="footer-logo" src="logo.svg" alt="" width="36" height="36"><strong>BUS360</strong> · Your Journey, Your Seat, Your Experience.</p>
   <p class="muted">Built by Banoth Shashikanth · Buses · Govt RTC · Flights · Trains · Hotels · Metro · Demo data until provider keys connected</p>
 </footer>
 
 <div id="toast" class="toast" hidden></div>
-<script src="travel-data.js?v=20261227-travel1"></script>
-<script src="data.js?v=20261227-travel1"></script>
-<script src="script.js?v=20261227-travel1"></script>
+<script src="travel-data.js?v=20261227-location1"></script>
+<script src="data.js?v=20261227-location1"></script>
+<script src="script.js?v=20261227-location1"></script>
 </body>
 </html>
