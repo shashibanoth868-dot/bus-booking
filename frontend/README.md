@@ -9,9 +9,9 @@ with an interactive 3D bus interior. **No server or installation needed** — op
 Live site: https://shashibanoth868-dot.github.io/bus-booking/frontend/
 
 ## Features
-- Hero search with city autocomplete (106 cities), swap, dates, passengers,
+- Hero search with place autocomplete (3,300+ places, district/state shown), swap, dates, passengers,
   recent searches, popular destinations/routes, offers, featured operators
-- Buses on **all 11,130 routes** (106 cities): 250 curated demo buses on 63
+- Buses on **every place-pair route** (3,300+ places incl. small towns/villages like Utnoor): 250 curated demo buses on 63
   popular routes + deterministic generated demo buses for every other pair
   (same ids/times/prices on every load); filters (AC, sleeper/seater, time, price,
   rating, operator) and sorting

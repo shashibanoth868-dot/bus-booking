@@ -237,6 +237,48 @@ const COORDS = {
 };
 CITIES.forEach((c) => { const xy = COORDS[c.name]; if (xy) { c.lat = xy[0]; c.lng = xy[1]; } });
 
+// Small towns & villages (places.js): district/mandal towns across India
+// so routes like Hyderabad -> Utnoor resolve and generate buses.
+(function expandPlaces() {
+  const { GROUPS, COORDS: OVERRIDES } = require('./places');
+  const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const byNameState = new Map(); const nameCount = new Map();
+  CITIES.forEach((c) => {
+    c.district = c.district || ''; c.display = c.name;
+    byNameState.set(`${norm(c.name)}|${norm(c.state)}`, c);
+    nameCount.set(norm(c.name), (nameCount.get(norm(c.name)) || 0) + 1);
+  });
+  GROUPS.forEach(([state, , , , towns]) => towns.split(',').forEach((t) => {
+    const name = t.split('|')[0].trim();
+    if (!byNameState.has(`${norm(name)}|${norm(state)}`))
+      nameCount.set(norm(name), (nameCount.get(norm(name)) || 0) + 1);
+  }));
+  let nextId = 1000;
+  GROUPS.forEach(([state, district, dLat, dLng, towns]) => {
+    towns.split(',').forEach((t, ti) => {
+      const parts = t.split('|').map((x) => x.trim());
+      const name = parts[0]; const aliases = parts.slice(1);
+      const existing = byNameState.get(`${norm(name)}|${norm(state)}`);
+      if (existing) {
+        if (!existing.district) existing.district = district;
+        aliases.forEach((a) => { if (!existing.aliases.includes(a)) existing.aliases.push(a); });
+        return;
+      }
+      const key = nameCount.get(norm(name)) > 1 ? `${name} (${district})` : name;
+      let h = 0; const seedStr = name + district;
+      for (let i = 0; i < seedStr.length; i++) h = (h * 31 + seedStr.charCodeAt(i)) >>> 0;
+      const xy = OVERRIDES[name] || (ti === 0 ? [dLat, dLng]
+        : [dLat + (((h % 100) / 100) - 0.5) * 0.36,
+           dLng + ((((h >> 8) % 100) / 100) - 0.5) * 0.36]);
+      const city = { id: `city-${nextId++}`, name: key, display: name, state, district,
+        code: name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(),
+        aliases, lat: xy[0], lng: xy[1], small: true };
+      CITIES.push(city);
+      byNameState.set(`${norm(name)}|${norm(state)}`, city);
+    });
+  });
+})();
+
 function hashStr(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -260,7 +302,7 @@ function generateRouteBuses(fromCity, toCity) {
   const km = distanceKm(fromCity, toCity);
   const seed = hashStr(`${from}>${to}|bus360-gen`);
   const rand = prng(seed);
-  const count = km < 200 ? 6 : km < 700 ? 8 : km < 1300 ? 7 : 6;
+  const count = km < 200 ? 8 : km < 700 ? 8 : km < 1300 ? 7 : 6;
   const eligible = OPERATORS.filter((o) => o.type === 'private' || o.state === fromCity.state || o.state === toCity.state);
   const slots = km >= 700 ? [360, 540, 720, 900, 1080, 1200, 1290, 1380]
     : [330, 450, 570, 720, 900, 1080, 1200, 1320];
@@ -269,13 +311,13 @@ function generateRouteBuses(fromCity, toCity) {
   for (let i = 0; i < count; i++) {
     const cat = CATEGORIES[(catOffset + i) % CATEGORIES.length];
     const govtOps = eligible.filter((o) => o.type === 'state');
-    const op = (i < 2 && govtOps.length)
+    const op = (i < (km < 300 ? 3 : 2) && govtOps.length)
       ? govtOps[i % govtOps.length]
       : eligible[Math.floor(rand() * eligible.length)];
     const depMins = slots[Math.floor(i * slots.length / count)] + Math.floor(rand() * 45);
     const durationMinutes = Math.max(45, Math.round(km / (42 + rand() * 13) * 60));
     const arrMins = depMins + durationMinutes;
-    const price = Math.max(149, Math.round(((km * 1.25 + 110) * cat.priceMul + rand() * 160 - 80) / 10) * 10 - 1);
+    const price = Math.max(km < 80 ? 49 : 99, Math.round(((km * 1.25 + 110) * cat.priceMul + rand() * 160 - 80) / 10) * 10 - 1);
     const amenities = [...cat.amenities];
     EXTRA_AMENITIES.forEach((a) => { if (rand() > 0.72 && !amenities.includes(a)) amenities.push(a); });
     buses.push({
@@ -289,6 +331,12 @@ function generateRouteBuses(fromCity, toCity) {
       price, rating: Math.round((3.6 + rand() * 1.3) * 10) / 10,
       ratingsCount: 40 + Math.floor(rand() * 2400),
       totalSeats: cat.seats, seatLayout: cat.layout, amenities,
+      service: (() => { const g = TRAVEL.govtOperators.find((x) => x.name === op.name);
+        if (!g) return null;
+        if (km < 150) return g.services.find((sv) => /Palle Velugu|Ordinary|Sarige|Venad|Lal Pari/i.test(sv)) || g.services[g.services.length - 1];
+        if (km >= 500 && cat.category.includes('Sleeper'))
+          return g.services.find((sv) => /Garuda|Ambaari|Vennela|Sleeper/i.test(sv)) || g.services[0];
+        return g.services.find((sv) => sv.includes('Express') || sv.includes('Super')) || g.services[0]; })(),
       boardingPoints: points(from, depMins, [0, 20, 40], 'boarding'),
       droppingPoints: points(to, arrMins, [-40, -20, 0], 'dropping'),
       distanceKm: km, generated: true, demo: true,

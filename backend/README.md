@@ -9,7 +9,7 @@ REST API for the BUS360 bus ticket booking app, built with **Node.js + Express**
 
 ## All-route coverage
 
-110 cities. `GET /api/buses?from=X&to=Y` returns buses for **every**
+3,300+ places (cities, district/mandal towns & villages). `GET /api/buses?from=X&to=Y` returns buses for **every**
 supported pair: curated routes from the seed, and for any other pair,
 deterministic generated demo buses (seeded by city pair, distance from
 city coordinates) that are persisted to SQLite on first search with
@@ -147,7 +147,7 @@ Banoth Shashikanth — CSE 2nd year, IIT BHU
 ## Make it real — what is real now vs key-dependent
 
 **Real and working right now (no keys needed):** complete app logic —
-all-route bus search (11,130 routes), every state government RTC (37),
+all-place bus search (incl. Hyderabad → Utnoor), every state government RTC (37),
 flights (50 airports), trains (60 stations), hotels (41 cities), metro
 (19 systems, 733 stations with real lines/stations/interchanges),
 distance-based fares and timings, seat maps, full booking flows with

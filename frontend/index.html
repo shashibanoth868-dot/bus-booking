@@ -12,12 +12,14 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#E85D26">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="BUS360">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261227-header1">
+<link rel="stylesheet" href="style.css?v=20261227-places1">
 </head>
 <body>
 <div id="splash" class="splash" aria-hidden="true">
@@ -145,6 +147,12 @@
         </div>
         <button type="submit" class="btn primary big">Search Buses</button>
       </form>
+      <div class="date-chips" role="group" aria-label="Quick journey date">
+        <button type="button" class="date-chip" data-date-offset="0">Today</button>
+        <button type="button" class="date-chip active" data-date-offset="1">Tomorrow</button>
+        <button type="button" class="date-chip" data-date-offset="2">Day after</button>
+        <button type="button" class="date-chip" data-date-offset="7">Next week</button>
+      </div>
       <div class="loc-bar">
         <button type="button" id="locBtn" class="btn outline loc-btn">📍 Use my current location</button>
         <span id="locStatus" class="loc-status" role="status"></span>
@@ -203,7 +211,11 @@
       <button class="btn ghost" data-nav="home">Modify search</button>
     </div>
     <div class="results-layout">
-      <aside class="filters glass" id="filters">
+      <aside class="filters glass" id="filters" aria-label="Bus filters">
+        <div class="filters-sheet-head">
+          <strong>Filters</strong>
+          <button type="button" id="filtersCloseBtn" class="drawer-close" aria-label="Close filters">✕</button>
+        </div>
         <h3>Filters</h3>
         <fieldset><legend>Bus type</legend>
           <label><input type="checkbox" class="f-ac" value="ac"> AC</label>
@@ -228,12 +240,15 @@
           <label><input type="checkbox" class="f-govt" value="private"> Private</label>
         </fieldset>
         <fieldset><legend>Operator</legend><div id="fOperators" class="op-list"></div></fieldset>
-        <button id="clearFilters" class="btn ghost small">Clear all filters</button>
+        <button id="clearFilters" class="btn ghost small" type="button">Clear all filters</button>
+        <button id="filtersApplyBtn" class="btn primary filters-apply" type="button">Show buses</button>
       </aside>
+      <div id="filtersOverlay" class="filters-overlay" hidden></div>
       <div class="results-main">
         <div class="sort-bar glass">
           <span id="resultCount"></span>
-          <label>Sort by
+          <button type="button" id="filtersOpenBtn" class="btn outline filters-btn" aria-haspopup="dialog" aria-expanded="false">⚙ Filters <span id="activeFilterCount" class="badge" hidden>0</span></button>
+          <label class="sort-label">Sort by
             <select id="sortBy">
               <option value="departure">Departure time</option>
               <option value="priceLow">Price: low to high</option>
@@ -243,6 +258,7 @@
             </select>
           </label>
         </div>
+        <div id="activeFilterChips" class="filter-chips" aria-label="Active filters"></div>
         <div id="results" class="results"></div>
         <p id="noResults" class="empty" hidden>No buses match. Try clearing filters or another date/city pair.</p>
       </div>
@@ -484,8 +500,9 @@
   </div>
 </div>
 <div id="toast" class="toast" hidden></div>
-<script src="travel-data.js?v=20261227-header1"></script>
-<script src="data.js?v=20261227-header1"></script>
-<script src="script.js?v=20261227-header1"></script>
+<script src="travel-data.js?v=20261227-places1"></script>
+<script src="places.js?v=20261227-places1"></script>
+<script src="data.js?v=20261227-places1"></script>
+<script src="script.js?v=20261227-places1"></script>
 </body>
 </html>

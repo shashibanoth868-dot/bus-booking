@@ -9,7 +9,7 @@ const seed = require('./seed');
 
 const TABLES = {
   users: { numeric: [], boolean: [], json: [] },
-  cities: { numeric: ['lat', 'lng'], boolean: [], json: ['aliases'] },
+  cities: { numeric: ['lat', 'lng'], boolean: ['small'], json: ['aliases'] },
   operators: { numeric: ['rating'], boolean: ['demo'], json: [] },
   buses: {
     numeric: ['arrivalDayOffset', 'durationMinutes', 'durationHours', 'price', 'rating', 'ratingsCount', 'totalSeats', 'distanceKm'],
@@ -27,11 +27,11 @@ const TABLES = {
 // Column set per table = union of seed fields + fields written by routes.
 const FIELDS = {
   users: ['id', 'name', 'email', 'phone', 'salt', 'passwordHash', 'tokenHash', 'createdAt'],
-  cities: ['id', 'name', 'state', 'code', 'aliases', 'lat', 'lng'],
+  cities: ['id', 'name', 'display', 'state', 'district', 'code', 'aliases', 'lat', 'lng', 'small'],
   operators: ['id', 'name', 'type', 'state', 'rating', 'demo'],
   buses: ['id', 'operatorId', 'operator', 'from', 'to', 'fromCode', 'toCode', 'category', 'busType', 'ac',
     'departureTime', 'arrivalTime', 'arrivalDayOffset', 'durationMinutes', 'durationHours', 'price', 'distanceKm', 'generated',
-    'rating', 'ratingsCount', 'totalSeats', 'seatLayout', 'amenities', 'boardingPoints', 'droppingPoints', 'demo'],
+    'rating', 'ratingsCount', 'totalSeats', 'seatLayout', 'amenities', 'boardingPoints', 'droppingPoints', 'service', 'demo'],
   bookings: ['id', 'pnr', 'userId', 'busId', 'date', 'seatNumbers', 'seats', 'passengers', 'passengerName',
     'phone', 'email', 'boardingPoint', 'droppingPoint', 'totalPrice', 'total', 'status', 'paymentStatus',
     'paymentId', 'createdAt', 'cancelledAt',
@@ -201,11 +201,13 @@ function seedIfEmpty() {
   // Existing DB: add catalog rows introduced later (new cities etc.) and
   // backfill coordinates, without touching bookings/users.
   const haveCities = new Map(db.all('cities').map((c) => [c.name, c]));
+  const missingCities = [];
   seed.CITIES.forEach((c) => {
     const cur = haveCities.get(c.name);
-    if (!cur) { if (!db.getById('cities', c.id)) db.insert('cities', c); }
-    else if (cur.lat == null && c.lat != null) db.update('cities', cur.id, { lat: c.lat, lng: c.lng });
+    if (!cur) { if (!db.getById('cities', c.id)) missingCities.push(c); }
+    else if (cur.lat == null && c.lat != null) db.update('cities', cur.id, { lat: c.lat, lng: c.lng, district: c.district || null, display: c.display || c.name });
   });
+  if (missingCities.length) db.insertMany('cities', missingCities);
   const haveOps = new Set(db.all('operators').map((o) => o.name));
   seed.OPERATORS.forEach((o) => { if (!haveOps.has(o.name) && !db.getById('operators', o.id)) db.insert('operators', o); });
   const haveOffers = new Set(db.all('offers').map((o) => o.code));

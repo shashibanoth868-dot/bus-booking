@@ -38,8 +38,8 @@ plus a Node.js + Express REST API with a SQLite database.
   PWA — not a Play Store / App Store listing (those need developer
   accounts/fees). Install: Android Chrome → Install App button or ⋮ →
   Install app; iPhone Safari → Share → Add to Home Screen.
-- **India-wide data** — 106 cities across 34 states/UTs, 49 operators (12 private + **37 state government RTCs**),
-  **buses on all 11,130 city-pair routes** — 250 curated demo buses on
+- **India-wide data** — 3,300+ places (cities, district/mandal towns & villages) across 36 states/UTs, 49 operators (12 private + **37 state government RTCs**),
+  **buses on every place-pair route** (e.g. Hyderabad → Utnoor) — 250 curated demo buses on
   63 popular routes plus deterministic generated demo buses (6–8 per route,
   seeded by city pair, distance estimated from city coordinates) for every
   other pair, so no search comes back empty (AC Sleeper, Non-AC Sleeper, Volvo AC
@@ -103,7 +103,7 @@ plus a Node.js + Express REST API with a SQLite database.
 ### Backend (`backend/` — Node.js + Express)
 - **Database:** Node's built-in `node:sqlite` with automatic JSON-file
   fallback. Tables: users, cities, operators, buses, bookings, payments,
-  offers. Seeded deterministically: 110 cities, 15 operators, 320 curated
+  offers. Seeded deterministically: 3,300+ places, 15 operators, 320 curated
   buses; searching any other supported pair generates its buses once and
   persists them to SQLite (stable ids), so seat map/booking work by id.
 - **Auth:** register/login with scrypt password hashing + Bearer tokens.

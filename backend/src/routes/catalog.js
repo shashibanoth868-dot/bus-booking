@@ -8,12 +8,22 @@ router.get('/cities', (req, res) => {
   const q = String(req.query.q || '').trim().toLowerCase();
   let cities = db.all('cities');
   if (q) {
-    cities = cities.filter((c) =>
-      c.name.toLowerCase().includes(q) || c.state.toLowerCase().includes(q) ||
-      c.code.toLowerCase() === q || (c.aliases || []).some((a) => a.toLowerCase().includes(q)));
+    const score = (c) => {
+      const names = [c.display || c.name, c.name, ...(c.aliases || [])].map((x) => x.toLowerCase());
+      if (names.some((n) => n === q)) return 100;
+      if (names.some((n) => n.startsWith(q))) return 80;
+      if (names.some((n) => n.includes(q))) return 55;
+      if ((c.district || '').toLowerCase().startsWith(q) || c.state.toLowerCase().startsWith(q)) return 30;
+      if (c.code.toLowerCase() === q) return 90;
+      return -1;
+    };
+    cities = cities.map((c) => ({ c, s: score(c) })).filter((x) => x.s >= 0)
+      .sort((a, b) => b.s - a.s || a.c.name.length - b.c.name.length)
+      .map((x) => x.c);
+  } else {
+    cities.sort((a, b) => a.name.localeCompare(b.name));
   }
-  cities.sort((a, b) => a.name.localeCompare(b.name));
-  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || cities.length, 1), 500);
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || cities.length, 1), 5000);
   res.json({ count: cities.length, cities: cities.slice(0, limit) });
 });
 

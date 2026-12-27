@@ -264,6 +264,23 @@ async function main() {
     check('razorpay demo order without keys', r.status === 200 && r.data.demo === true &&
       r.data.orderId.startsWith('order_demo_'));
 
+    // Small towns/villages: Hyderabad -> Utnoor and friends must work.
+    r = await call('GET', '/api/cities?q=utn&limit=12');
+    check('cities search utn finds Utnoor', r.status === 200 &&
+      r.data.cities.some((c) => c.name === 'Utnoor' && c.district === 'Adilabad'),
+      JSON.stringify(r.data && r.data.cities && r.data.cities.slice(0, 3)));
+    r = await call('GET', '/api/cities?limit=5000');
+    check('cities count >3000', r.data.count > 3000, String(r.data.count));
+    for (const [a, b] of [['Hyderabad', 'Utnoor'], ['Utnoor', 'Hyderabad'],
+        ['Hyderabad', 'Asifabad'], ['Utnoor', 'Ichoda'], ['Pune', 'Satara']]) {
+      r = await call('GET', `/api/buses?from=${encodeURIComponent(a)}&to=${encodeURIComponent(b)}`);
+      check(`buses ${a}->${b}`, r.status === 200 && r.data.count >= 6 &&
+        r.data.buses.some((x) => x.govt), JSON.stringify(r.data && r.data.count));
+    }
+    r = await call('GET', '/api/buses?from=Hyderabad&to=Utnur');
+    check('alias Utnur resolves to Utnoor buses', r.data.count >= 6 &&
+      r.data.buses.every((x) => x.to === 'Utnoor'));
+
     // JSON fallback: a fresh process with a .json DB_PATH must seed + serve.
     const { execFileSync } = require('child_process');
     const jsonDb = path.join(os.tmpdir(), `bus360-test-${process.pid}.json`);

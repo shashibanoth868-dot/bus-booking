@@ -12,9 +12,14 @@ const today = () => new Date().toISOString().slice(0, 10);
 function resolveCity(input) {
   if (!input) return null;
   const q = String(input).trim().toLowerCase();
-  return db.findOne('cities', (c) =>
-    c.name.toLowerCase() === q || c.code.toLowerCase() === q ||
-    (c.aliases || []).some((a) => a.toLowerCase() === q));
+  const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const nq = norm(q === 'goa' ? 'panaji' : q === 'bangalore' ? 'bengaluru' : q);
+  const exact = db.find('cities', (c) =>
+    norm(c.name) === nq || norm(c.display) === nq ||
+    (c.aliases || []).some((a) => norm(a) === nq));
+  if (exact.length) return exact.sort((a, b) => (a.small ? 1 : 0) - (b.small ? 1 : 0))[0];
+  return db.findOne('cities', (c) => c.code.toLowerCase() === q) ||
+    db.findOne('cities', (c) => norm(c.display || c.name).startsWith(nq));
 }
 
 function bookedSeats(busId, date) {

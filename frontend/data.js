@@ -61,6 +61,113 @@
     var xy = COORDS[c.name]; if (xy) { c.lat = xy[0]; c.lng = xy[1]; }
   });
 
+
+  /* ---------- small towns & villages (places.js) ----------
+     District/mandal towns across India so village routes like
+     Hyderabad -> Utnoor work. Coordinates are approximate (district
+     centre + small deterministic offset, explicit overrides for key
+     towns) and only estimate distance/fare for demo buses. */
+  (function expandPlaces() {
+    var groups = window.BUS360_PLACE_GROUPS || [];
+    var overrides = window.BUS360_PLACE_COORDS || {};
+    function norm(x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+    var byNameState = {}, nameCount = {};
+    CITIES.forEach(function (c) {
+      c.district = c.district || ""; c.aliases = c.aliases || []; c.display = c.name;
+      byNameState[norm(c.name) + "|" + norm(c.state)] = c;
+      nameCount[norm(c.name)] = (nameCount[norm(c.name)] || 0) + 1;
+    });
+    /* count duplicate town names first so they can be disambiguated */
+    groups.forEach(function (g) {
+      g[4].split(",").forEach(function (t) {
+        var name = t.split("|")[0].trim();
+        if (!byNameState[norm(name) + "|" + norm(g[0])])
+          nameCount[norm(name)] = (nameCount[norm(name)] || 0) + 1;
+      });
+    });
+    var nextId = CITIES.length + 1;
+    groups.forEach(function (g) {
+      var state = g[0], district = g[1], dLat = g[2], dLng = g[3];
+      g[4].split(",").forEach(function (t, ti) {
+        var parts = t.split("|").map(function (x) { return x.trim(); });
+        var name = parts[0], aliases = parts.slice(1);
+        var existing = byNameState[norm(name) + "|" + norm(state)];
+        if (existing) {
+          if (!existing.district) existing.district = district;
+          aliases.forEach(function (a) {
+            if (existing.aliases.indexOf(a) < 0) existing.aliases.push(a);
+          });
+          return;
+        }
+        var key = nameCount[norm(name)] > 1 ? name + " (" + district + ")" : name;
+        var h = 0; var seedStr = name + district;
+        for (var i = 0; i < seedStr.length; i++) h = (h * 31 + seedStr.charCodeAt(i)) >>> 0;
+        var xy = overrides[name] || (ti === 0 ? [dLat, dLng]
+          : [dLat + (((h % 100) / 100) - 0.5) * 0.36,
+             dLng + ((((h >> 8) % 100) / 100) - 0.5) * 0.36]);
+        var city = { id: nextId++, name: key, display: name, state: state,
+          district: district, aliases: aliases, lat: xy[0], lng: xy[1],
+          code: name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase(),
+          small: true };
+        CITIES.push(city);
+        byNameState[norm(name) + "|" + norm(state)] = city;
+      });
+    });
+  })();
+
+  function normPlace(x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  /* Fast place search for autocomplete: exact/alias/prefix first, then
+     substring, then district/state. Capped results. */
+  function searchPlaces(query, limit) {
+    var q = normPlace(query);
+    limit = limit || 12;
+    if (!q) {
+      var popular = ["Hyderabad", "Bengaluru", "Chennai", "Vijayawada", "Mumbai",
+        "Delhi", "Utnoor", "Warangal", "Pune", "Kolkata"];
+      return popular.map(function (n) {
+        return CITIES.filter(function (c) { return c.display === n; })[0];
+      }).filter(Boolean).slice(0, limit);
+    }
+    var scored = [];
+    for (var i = 0; i < CITIES.length; i++) {
+      var c = CITIES[i], score = -1;
+      var names = [c.display, c.name].concat(c.aliases || []);
+      for (var j = 0; j < names.length; j++) {
+        var n = normPlace(names[j]);
+        if (n === q) score = Math.max(score, 100);
+        else if (n.indexOf(q) === 0) score = Math.max(score, 80);
+        else if (n.indexOf(q) > 0) score = Math.max(score, 55);
+      }
+      if (score < 0 && (normPlace(c.district).indexOf(q) === 0 ||
+          normPlace(c.state).indexOf(q) === 0)) score = 30;
+      if (score >= 0) scored.push({ c: c, score: score - (c.small ? 2 : 0) });
+    }
+    scored.sort(function (a, b) {
+      return b.score - a.score || a.c.display.length - b.c.display.length ||
+        a.c.display.localeCompare(b.c.display);
+    });
+    return scored.slice(0, limit).map(function (x) { return x.c; });
+  }
+  function findPlace(name) {
+    var q = normPlace(name);
+    if (!q) return null;
+    if (q === "goa") q = "panaji";
+    if (q === "bangalore") q = "bengaluru";
+    if (q === "mysore") q = "mysuru";
+    if (q === "tgrtc" || q === "tgsrtc") q = "hyderabad";
+    var exact = CITIES.filter(function (c) {
+      return normPlace(c.name) === q || normPlace(c.display) === q ||
+        (c.aliases || []).some(function (a) { return normPlace(a) === q; });
+    });
+    if (exact.length) {
+      /* prefer the non-small / capital match for duplicate names */
+      exact.sort(function (a, b) { return (a.small ? 1 : 0) - (b.small ? 1 : 0); });
+      return exact[0];
+    }
+    var hits = searchPlaces(name, 1);
+    return hits.length && normPlace(hits[0].display).indexOf(q) === 0 ? hits[0] : null;
+  }
+
   var TRAVEL = window.BUS360_TRAVEL || { govtOperators: [], govtByState: {} };
   var GOVT = TRAVEL.govtOperators || [];
   var govtByName = {};
@@ -71,6 +178,23 @@
     "Dolphin Travels","Parveen Travels","Sugama Tourist"
   ];
   var OPERATORS = PRIVATE_OPERATORS.concat(GOVT.map(function (g) { return g.name; }));
+  function serviceForRoute(operator, category, km) {
+    var g = govtByName[operator];
+    if (!g) return null;
+    if (km != null && km < 150) {
+      var ordinary = g.services.filter(function (sv) {
+        return /Palle Velugu|Ordinary|Sarige|Venad|Lal Pari/i.test(sv);
+      })[0];
+      if (ordinary) return ordinary;
+    }
+    if (km != null && km >= 500 && category.indexOf("Sleeper") >= 0) {
+      var premium = g.services.filter(function (sv) {
+        return /Garuda|Ambaari|Vennela|Sleeper/i.test(sv);
+      })[0];
+      if (premium) return premium;
+    }
+    return serviceFor(operator, category);
+  }
   function serviceFor(operator, category) {
     var g = govtByName[operator];
     if (!g) return null;
@@ -222,7 +346,7 @@
     var km = distanceKm(from, to);
     var seed = hashStr(from + ">" + to + "|bus360-gen");
     var rnd = mulberry32(seed);
-    var count = km < 200 ? 6 : km < 700 ? 8 : km < 1300 ? 7 : 6;
+    var count = km < 200 ? 8 : km < 700 ? 8 : km < 1300 ? 7 : 6;
     var fromCity = cityByName[from], toCity = cityByName[to];
     var govtHere = [];
     [fromCity, toCity].forEach(function (c) {
@@ -243,20 +367,20 @@
       var cat = CATEGORIES[(catOffset + i) % CATEGORIES.length];
       /* first slots are state government buses when the route touches a
          state with an RTC, so Govt filter always has bookable results */
-      var op = i < Math.min(2, govtHere.length)
+      var op = i < Math.min(km < 300 ? 3 : 2, govtHere.length)
         ? govtHere[i % govtHere.length]
         : eligible[Math.floor(rnd() * eligible.length)];
       var dep = slots[Math.floor(i * slots.length / count)] + Math.floor(rnd() * 45);
       var speed = 42 + rnd() * 13;
       var durMin = Math.max(45, Math.round(km / speed * 60));
       var base = Math.round((km * 1.25 + 110) * cat.priceMul / 10) * 10;
-      var price = Math.max(149, base + Math.floor(rnd() * 160) - 80);
+      var price = Math.max(km < 80 ? 49 : 99, base + Math.floor(rnd() * 160) - 80);
       var amen = AMENITIES.filter(function () { return rnd() > 0.45; }).slice(0, 5);
       if (!amen.length) amen = ["Charging Point"];
       var arr = dep + durMin;
       buses.push({
         id: "GEN" + seed.toString(36).toUpperCase() + "-" + (i + 1),
-        operator: op, govt: !!govtByName[op], service: serviceFor(op, cat.type),
+        operator: op, govt: !!govtByName[op], service: serviceForRoute(op, cat.type, km),
         from: from, to: to, km: km, generated: true,
         category: cat.type, layout: cat.layout, ac: cat.ac,
         departureMins: dep, departure: fmtTime(dep),
@@ -322,9 +446,20 @@
   }
 
   function pointsFor(city, baseMins, kind) {
-    var names = kind === "boarding"
-      ? [city + " Central Bus Stand", city + " Railway Station Gate", city + " Bypass Highway Point", city + " City Centre Pickup"]
-      : [city + " Central Bus Stand", city + " Railway Station Gate", city + " Bypass Drop Point", city + " City Centre Drop"];
+    var info = cityByName[city];
+    var label = info && info.display ? info.display : city;
+    var names;
+    if (info && info.small) {
+      names = kind === "boarding"
+        ? [label + " Bus Stand (RTC)", label + " Main Road Pickup",
+           label + " Bypass Point", (info.district || label) + " Road Junction Pickup"]
+        : [label + " Bus Stand (RTC)", label + " Main Road Drop",
+           label + " Bypass Drop Point", (info.district || label) + " Road Junction Drop"];
+    } else {
+      names = kind === "boarding"
+        ? [label + " Central Bus Stand", label + " Railway Station Gate", label + " Bypass Highway Point", label + " City Centre Pickup"]
+        : [label + " Central Bus Stand", label + " Railway Station Gate", label + " Bypass Drop Point", label + " City Centre Drop"];
+    }
     return names.map(function (n, i) {
       return { name: n, time: fmtTime(baseMins + i * 20), landmark: i === 0 ? "Main terminal" : i === 1 ? "Near station entrance" : i === 2 ? "Highway service road" : "Near city centre" };
     });
@@ -386,6 +521,7 @@
     popularDestinations: POPULAR_DESTINATIONS, faqs: FAQS,
     pointsFor: pointsFor, seatMap: seatMap, fmtTime: fmtTime, hashStr: hashStr,
     busesForRoute: busesForRoute, distanceKm: distanceKm,
+    searchPlaces: searchPlaces, findPlace: findPlace,
     nearestCity: nearestCity, haversineKm: haversineKm,
     govtOperators: GOVT, privateOperators: PRIVATE_OPERATORS,
     coverage: { cities: CITIES.length,
