@@ -72,8 +72,7 @@ h3{margin-bottom:12px;color:var(--ink)}
 
 /* Hero */
 .hero{position:relative;text-align:center;padding:44px 10px 30px;overflow:hidden}
-.hero-art{display:block;width:min(920px,100%);height:auto;margin:0 auto 8px;border-radius:24px;
-  border:1px solid var(--line);box-shadow:var(--shadow)}
+
 .tagline{color:var(--brand-dark);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.8rem;margin-top:22px}
 .hero h1{font-size:clamp(2rem,5vw,3.4rem);margin:12px 0 26px;letter-spacing:-.02em;color:var(--ink)}
 .search-card{position:relative;display:flex;gap:12px;align-items:end;flex-wrap:wrap;
@@ -348,3 +347,164 @@ footer .muted{color:#a8a29a}
 .near-wrap{margin:16px auto 4px;padding:18px;text-align:left;max-width:920px}
 .near-wrap h3{margin-bottom:6px}
 .near-routes{margin-top:12px}
+
+/* ===== Animated route-map hero + responsive pass (Android / iPhone / tablet / laptop) ===== */
+html{-webkit-text-size-adjust:100%}
+html,body{overflow-x:clip;max-width:100%}
+body{min-height:100vh;min-height:100dvh;-webkit-tap-highlight-color:transparent}
+img,svg,canvas{max-width:100%}
+input,select,textarea{font-size:16px;min-height:44px} /* >=16px stops iOS Safari auto-zoom */
+button{min-height:44px}
+.btn,.nav-btn,.toggle,.menu-btn,.link-btn{min-height:44px}
+.link-btn{padding:10px 6px}
+.topbar{padding-top:env(safe-area-inset-top)}
+.topbar-inner{width:min(1180px,100% - 32px)}
+main{width:min(1180px,100% - 32px)}
+footer{padding-bottom:calc(34px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(26px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 32px);text-align:center}
+
+.hero{padding:30px 0 26px}
+.hero-map{position:relative;height:clamp(150px,26vw,232px);max-width:920px;margin:0 auto;border-radius:24px;
+  border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;isolation:isolate;
+  background:
+    radial-gradient(340px 170px at 84% 8%,rgba(214,168,75,.5),transparent 65%),
+    radial-gradient(520px 240px at 12% 110%,rgba(57,132,91,.28),transparent 65%),
+    radial-gradient(620px 280px at 55% -30%,rgba(232,93,38,.30),transparent 65%),
+    linear-gradient(180deg,#fdf6ea 0%,#f8e8d2 58%,#f3ddba 100%)}
+.hero-map::before{content:"";position:absolute;inset:0;z-index:0;
+  background-image:radial-gradient(rgba(201,75,28,.20) 1.6px,transparent 1.7px);
+  background-size:22px 22px;
+  -webkit-mask-image:radial-gradient(75% 95% at 50% 45%,#000 30%,transparent 78%);
+          mask-image:radial-gradient(75% 95% at 50% 45%,#000 30%,transparent 78%)}
+.hero-map::after{content:"";position:absolute;left:-6%;right:-6%;bottom:-58px;height:110px;z-index:0;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(57,132,91,.30),transparent)}
+.map-sun{position:absolute;top:16px;right:6%;width:52px;height:52px;border-radius:50%;z-index:1;
+  background:radial-gradient(circle at 38% 35%,#f4c46a,#E85D26 72%);
+  box-shadow:0 0 0 14px rgba(214,168,75,.22),0 0 44px rgba(232,93,38,.45);animation:sunPulse 4.5s ease-in-out infinite}
+@keyframes sunPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.hero-routes{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.hero-routes path{fill:none;stroke:#C94B1C;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:7 8;
+  vector-effect:non-scaling-stroke;opacity:.75;animation:routeFlow 1.6s linear infinite}
+@keyframes routeFlow{to{stroke-dashoffset:-15}}
+.route-dot{fill:#E85D26;stroke:#FFFFFF;stroke-width:2.5;filter:drop-shadow(0 3px 6px rgba(201,75,28,.55))}
+.route-dot.gold{fill:#D6A84B}
+.map-pin{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);z-index:2;
+  display:flex;align-items:center;gap:6px;pointer-events:none;white-space:nowrap}
+.map-pin i{position:relative;width:13px;height:13px;flex:0 0 auto;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+  background:var(--brand);border:2px solid #FFFFFF;box-shadow:0 4px 10px rgba(201,75,28,.5)}
+.map-pin i::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid rgba(232,93,38,.55);
+  animation:pinPulse 2.4s ease-out infinite}
+@keyframes pinPulse{0%{transform:scale(.45);opacity:1}100%{transform:scale(1.25);opacity:0}}
+.map-pin b{font-size:.82rem;font-weight:800;color:var(--ink);background:rgba(255,255,255,.82);
+  border:1px solid var(--line);border-radius:999px;padding:2px 9px;backdrop-filter:blur(3px)}
+.map-pin.main i{background:var(--brand-dark);width:16px;height:16px}
+.map-pin.main b{background:var(--ink);color:#F8F6F2;border-color:var(--ink)}
+.map-chips{position:absolute;left:14px;bottom:12px;z-index:3;display:flex;gap:8px;flex-wrap:wrap}
+.map-chips button{min-height:44px;border:1px solid var(--line);background:rgba(255,255,255,.92);color:var(--ink);
+  border-radius:999px;padding:9px 15px;font-weight:800;font-size:.9rem;box-shadow:0 6px 16px rgba(37,37,37,.12);
+  transition:.2s;animation:chipFloat 5s ease-in-out infinite}
+.map-chips button:nth-child(2){animation-delay:-1.2s}.map-chips button:nth-child(3){animation-delay:-2.4s}
+.map-chips button:nth-child(4){animation-delay:-3.6s}
+.map-chips button:hover{border-color:var(--brand);color:var(--brand-dark);transform:translateY(-2px)}
+@keyframes chipFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
+.tagline{margin-top:20px}
+.hero h1{margin-bottom:20px}
+
+/* overflow guards for cards / seat map / admin */
+.bus-card,.booking-card,.hotel-card,.govt-card,.dest-card,.route-card,.offer-card{min-width:0}
+.times{flex-wrap:wrap}
+.times .line{min-width:34px}
+.booking-card{grid-template-columns:minmax(0,1fr) auto}
+#adminBookings .booking-card,#adminBuses .bus-card{overflow-wrap:anywhere}
+canvas{width:100%;height:auto}
+.seat-grid{max-width:100%}
+.flight-seats{max-width:100%}
+.results-main,.filters{min-width:0}
+.sort-bar select{max-width:100%}
+.offer-apply{flex-wrap:wrap}
+.offer-apply input{min-width:0;flex:1 1 180px}
+.summary div{flex-wrap:wrap}
+.ticket{overflow-wrap:anywhere}
+.qr-demo{max-width:calc(100vw - 64px)}
+
+/* tablet */
+@media(max-width:1024px){
+  .hero-map{height:clamp(150px,30vw,210px)}
+  .results-layout{grid-template-columns:230px minmax(0,1fr)}
+  .hotel-card{grid-template-columns:260px minmax(0,1fr) auto}
+}
+/* large phones / small tablet */
+@media(max-width:820px){
+  .hotel-card{grid-template-columns:1fr}
+  .hotel-art{max-width:100%}
+}
+/* phones: Android + iPhone */
+@media(max-width:760px){
+  .topbar-inner{gap:10px;padding:10px 0}
+  .brand-logo{width:40px;height:40px}
+  .brand-text{font-size:1.25rem}
+  #loginBtn{display:block;padding:8px 10px;font-size:.85rem;white-space:nowrap}
+  .menu-btn{min-width:44px}
+  .main-nav{top:calc(62px + env(safe-area-inset-top));left:16px;right:16px;max-height:calc(100dvh - 84px);overflow:auto}
+  .main-nav .nav-btn{text-align:left;padding:12px}
+  .hero{padding:18px 0 22px}
+  .hero-map{height:158px;border-radius:20px}
+  .map-sun{width:38px;height:38px;top:12px}
+  .map-pin b{font-size:.72rem;padding:1px 7px}
+  .map-chips{left:10px;bottom:10px;gap:6px}
+  .map-chips button{padding:8px 12px;font-size:.84rem}
+  .tagline{margin-top:16px;font-size:.72rem}
+  .hero h1{font-size:clamp(1.65rem,7.4vw,2.1rem);margin:10px 0 16px}
+  .search-card{padding:16px;gap:10px}
+  .search-card .field,.search-card .grow,.search-card .small-field,.search-card .btn{flex:1 1 100%}
+  .swap{margin:-2px auto}
+  .loc-bar{justify-content:center;text-align:center}
+  .loc-status{flex:1 1 100%}
+  .hero-stats{gap:10px}
+  .hero-stats div{flex:1 1 42%;padding:10px 8px}
+  .travel-tiles{grid-template-columns:1fr 1fr}
+  .dest-grid{grid-template-columns:1fr 1fr}
+  .route-grid,.offer-grid,.govt-grid{grid-template-columns:1fr}
+  .operator-grid,.city-grid{grid-template-columns:1fr 1fr}
+  .booking-card{grid-template-columns:1fr}
+  .pay-methods{grid-template-columns:1fr}
+  .passenger-row{grid-template-columns:1fr}
+  .bus3d{min-height:380px;width:min(430px,100%)}
+  .seat2d{width:50px;height:46px}
+  .flight-seats{grid-template-columns:repeat(6,minmax(38px,44px))}
+  .fseat{min-height:44px}
+  h2{font-size:1.45rem}
+  .card-pad{padding:18px}
+}
+@media(max-width:430px){
+  main,.topbar-inner{width:calc(100% - 24px)}
+  .brand-text{font-size:1.12rem}
+  #loginBtn{font-size:.8rem;padding:8px 8px}
+  .hero-map{height:142px}
+  .map-pin b{display:none}
+  .map-pin.main b{display:block}
+  .map-chips button:nth-child(4){display:none}
+  .travel-tile{padding:14px}
+  .travel-tile strong{font-size:15px}
+  .dest-card{min-height:82px;font-size:1rem}
+  .times{gap:9px}
+  .times strong{font-size:1.08rem}
+  .fare-box .fare{font-size:1.4rem}
+  .seat-toolbar{flex-direction:column;align-items:stretch}
+  .toggle-group{justify-content:center}
+  .toggle{flex:1}
+  .legend{gap:10px;font-size:.84rem}
+  .row-gap .btn{flex:1 1 100%}
+}
+@media(max-width:360px){
+  .brand-logo{width:36px;height:36px}
+  .brand-text{display:none}
+  .hero-map{height:132px}
+  .map-chips button{padding:8px 10px;font-size:.8rem}
+  .operator-grid,.city-grid{grid-template-columns:1fr}
+  .seat2d{width:46px}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-routes path,.map-pin i::after,.map-sun,.map-chips button{animation:none}
+  html{scroll-behavior:auto}
+}

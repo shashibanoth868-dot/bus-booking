@@ -82,8 +82,10 @@ plus a Node.js + Express REST API with a SQLite database.
 - **Unified My Bookings** — bus/flight/train/hotel/metro with type badges,
   ticket/voucher view and cancel.
 - **Help & Support** — FAQ, support details and the "Make it real" key guide.
-- Fully responsive (mobile / tablet / desktop), Inter/Poppins typography,
-  white cards with beige borders and soft shadows, warm sunrise hero artwork,
+- Fully responsive (Android / iPhone / tablet / laptop: 100dvh, safe-area
+  insets, 44px tap targets, 16px inputs to stop iOS zoom), Inter/Poppins typography,
+  white cards with beige borders and soft shadows, animated India route-map hero
+  (glowing city pins, flowing route arcs, bus/flight/train/metro chips),
   charcoal footer. Seat colours: available soft green, selected deep orange,
   booked muted red, premium/ladies golden, disabled light grey.
 

@@ -28,7 +28,8 @@ Live site: https://shashibanoth868-dot.github.io/bus-booking/frontend/
   (NOT VALID FOR TRAVEL)
 - Unified My Bookings across all modules with type badges + cancel
 - Login/Register (demo), Admin dashboard (demo), Help & FAQ + key guide
-- Responsive mobile/tablet/desktop; bookings saved in `localStorage`
+- Animated route-map hero (no bus photo); responsive Android/iPhone/tablet/laptop
+  (100dvh, safe-area, 44px tap targets, 16px inputs); bookings saved in `localStorage`
 
 Demo data only — not live operator inventory, no real payments.
 Backend API is in `../backend/`; when it runs on `http://localhost:3000`
