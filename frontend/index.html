@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="BUS360">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261227-app1">
+<link rel="stylesheet" href="style.css?v=20261227-header1">
 </head>
 <body>
 <div id="splash" class="splash" aria-hidden="true">
@@ -30,28 +30,59 @@
     <button class="brand" data-nav="home" aria-label="BUS360 home">
       <img class="brand-logo" src="logo.svg" alt="" width="44" height="44"><span class="brand-text">BUS<em>360</em></span>
     </button>
-    <nav class="main-nav" id="mainNav">
-      <button data-nav="home" class="nav-btn active">Home</button>
-      <button data-nav="search" class="nav-btn">Buses</button>
-      <button data-nav="govt" class="nav-btn">Govt Buses</button>
-      <button data-nav="flights" class="nav-btn">Flights</button>
-      <button data-nav="trains" class="nav-btn">Trains</button>
-      <button data-nav="hotels" class="nav-btn">Hotels</button>
-      <button data-nav="metro" class="nav-btn">Metro</button>
-      <button data-nav="routes" class="nav-btn">Popular Routes</button>
-      <button data-nav="offers" class="nav-btn">Offers</button>
-      <button data-nav="bookings" class="nav-btn">My Bookings <span id="bookingCount" class="badge">0</span></button>
-      <button data-nav="help" class="nav-btn">Help &amp; Support</button>
-      <button data-nav="admin" class="nav-btn">Admin</button>
+    <nav class="main-nav" id="mainNav" aria-label="Main navigation">
+      <div class="drawer-head">
+        <div class="drawer-profile">
+          <span class="avatar avatar-lg" id="drawerAvatar" aria-hidden="true">👤</span>
+          <div class="drawer-profile-text">
+            <strong id="drawerName">Welcome to BUS360</strong>
+            <span id="drawerSub">Login for faster bookings</span>
+          </div>
+        </div>
+        <button type="button" id="drawerCloseBtn" class="drawer-close" aria-label="Close menu">✕</button>
+        <button type="button" id="drawerLoginBtn" class="btn primary drawer-login" data-nav="auth">Login / Register</button>
+      </div>
+      <button data-nav="home" data-icon="🏠" class="nav-btn active">Home</button>
+      <button data-nav="search" data-icon="🚌" class="nav-btn">Buses</button>
+      <button data-nav="govt" data-icon="🏛" class="nav-btn">Govt Buses</button>
+      <button data-nav="flights" data-icon="✈️" class="nav-btn">Flights</button>
+      <button data-nav="trains" data-icon="🚆" class="nav-btn">Trains</button>
+      <button data-nav="hotels" data-icon="🏨" class="nav-btn">Hotels</button>
+      <button data-nav="metro" data-icon="🚇" class="nav-btn">Metro</button>
+      <button data-nav="routes" data-icon="🗺️" class="nav-btn">Popular Routes</button>
+      <button data-nav="offers" data-icon="🎁" class="nav-btn">Offers</button>
+      <button data-nav="bookings" data-icon="🎫" class="nav-btn">My Bookings <span id="bookingCount" class="badge">0</span></button>
+      <button data-nav="help" data-icon="💬" class="nav-btn">Help &amp; Support</button>
+      <button data-nav="admin" data-icon="🛠️" class="nav-btn">Admin</button>
     </nav>
     <div class="auth-area">
-      <span id="userChip" class="user-chip" hidden></span>
-      <button id="installBtn" class="btn primary small" type="button">📲 Install App</button>
-      <button id="loginBtn" class="btn ghost small" data-nav="auth">Login / Register</button>
-      <button id="logoutBtn" class="btn ghost small" hidden>Logout</button>
-      <button id="menuBtn" class="menu-btn" aria-label="Menu">☰</button>
+      <button id="installBtn" class="icon-btn install-btn" type="button" aria-label="Install BUS360 app" title="Install app"><span aria-hidden="true">📲</span><span class="install-text">Install App</span></button>
+      <button id="loginBtn" class="btn primary small login-btn" data-nav="auth"><span class="login-full">Login / Register</span><span class="login-short">Login</span></button>
+      <div class="account-wrap" id="accountWrap" hidden>
+        <button id="profileBtn" class="profile-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="My account">
+          <span class="avatar" id="profileAvatar" aria-hidden="true">S</span>
+          <span class="profile-name" id="profileName">Account</span>
+          <span class="profile-chev" aria-hidden="true">▾</span>
+        </button>
+        <div class="account-menu" id="accountMenu" role="menu" hidden>
+          <div class="account-head">
+            <span class="avatar avatar-lg" id="accountAvatar" aria-hidden="true">S</span>
+            <div class="drawer-profile-text">
+              <strong id="accountName">Hi, traveller</strong>
+              <span id="accountSub"></span>
+            </div>
+          </div>
+          <button type="button" role="menuitem" data-nav="bookings">🎫 My Bookings</button>
+          <button type="button" role="menuitem" data-nav="profile">👤 Profile details</button>
+          <button type="button" role="menuitem" data-nav="offers">🎁 Offers</button>
+          <button type="button" role="menuitem" data-nav="help">💬 Help &amp; Support</button>
+          <button type="button" role="menuitem" id="logoutBtn" class="account-logout">↩ Logout</button>
+        </div>
+      </div>
+      <button id="menuBtn" class="menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
     </div>
   </div>
+  <div id="navOverlay" class="nav-overlay" hidden></div>
 </header>
 
 <main id="app">
@@ -83,6 +114,7 @@
           <button type="button" data-nav="metro">🚇 Metro</button>
         </div>
       </div>
+      <p id="welcomeLine" class="welcome-line" hidden></p>
       <p class="tagline">Your Journey, Your Seat, Your Experience.</p>
       <h1>Where would you like to travel?</h1>
       <form id="searchForm" class="search-card glass">
@@ -409,6 +441,26 @@
     <h3 class="mt">Buses (first 30)</h3>
     <div id="adminBuses" class="results"></div>
   </section>
+  <section id="view-profile" class="view">
+    <h2>Profile details</h2>
+    <p class="muted">Your BUS360 account details.</p>
+    <div class="auth-card glass card-pad profile-card">
+      <div class="account-head">
+        <span class="avatar avatar-lg" id="profilePageAvatar" aria-hidden="true">👤</span>
+        <div class="drawer-profile-text">
+          <strong id="profilePageName">Guest</strong>
+          <span id="profilePageSub">Login to see your details</span>
+        </div>
+      </div>
+      <div class="summary" id="profileSummary"></div>
+      <div class="row-gap">
+        <button type="button" class="btn primary" data-nav="bookings">🎫 My Bookings</button>
+        <button type="button" class="btn outline" data-nav="offers">🎁 Offers</button>
+        <button type="button" class="btn ghost" id="profileLogoutBtn" hidden>↩ Logout</button>
+        <button type="button" class="btn primary" id="profileLoginBtn" data-nav="auth">Login / Register</button>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer>
@@ -432,8 +484,8 @@
   </div>
 </div>
 <div id="toast" class="toast" hidden></div>
-<script src="travel-data.js?v=20261227-app1"></script>
-<script src="data.js?v=20261227-app1"></script>
-<script src="script.js?v=20261227-app1"></script>
+<script src="travel-data.js?v=20261227-header1"></script>
+<script src="data.js?v=20261227-header1"></script>
+<script src="script.js?v=20261227-header1"></script>
 </body>
 </html>

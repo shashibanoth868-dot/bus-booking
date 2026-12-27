@@ -63,7 +63,7 @@
     $$(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + view); });
     $$(".nav-btn").forEach(function (b) { b.classList.toggle("active", b.dataset.nav === view); });
     $$(".bottom-btn[data-nav]").forEach(function (b) { b.classList.toggle("active", b.dataset.nav === view); });
-    $("#mainNav").classList.remove("open");
+    closeDrawer(); closeAccountMenu();
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (view === "bookings") renderBookings();
     if (view === "admin") renderAdmin();
@@ -72,7 +72,43 @@
     var nav = e.target.closest("[data-nav]");
     if (nav) show(nav.dataset.nav);
   });
-  $("#menuBtn").addEventListener("click", function () { $("#mainNav").classList.toggle("open"); });
+  function setDrawer(open) {
+    var nav = $("#mainNav"), overlay = $("#navOverlay"), btn = $("#menuBtn");
+    if (nav) nav.classList.toggle("open", !!open);
+    if (overlay) overlay.hidden = !open;
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    document.body.classList.toggle("nav-open", !!open);
+  }
+  function closeDrawer() { setDrawer(false); }
+  function closeAccountMenu() {
+    var menu = $("#accountMenu"), btn = $("#profileBtn");
+    if (menu) menu.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+  window.BUS360_NAV = { openDrawer: function () { setDrawer(true); },
+    closeDrawer: closeDrawer, closeAccountMenu: closeAccountMenu };
+  $("#menuBtn").addEventListener("click", function () {
+    setDrawer(!$("#mainNav").classList.contains("open"));
+  });
+  var drawerClose = $("#drawerCloseBtn");
+  if (drawerClose) drawerClose.addEventListener("click", closeDrawer);
+  var navOverlay = $("#navOverlay");
+  if (navOverlay) navOverlay.addEventListener("click", function () { closeDrawer(); closeAccountMenu(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { closeDrawer(); closeAccountMenu(); }
+  });
+  document.addEventListener("click", function (e) {
+    var wrap = $("#accountWrap");
+    if (wrap && !wrap.contains(e.target)) closeAccountMenu();
+  });
+  var profileBtn = $("#profileBtn");
+  if (profileBtn) profileBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var menu = $("#accountMenu");
+    var open = menu.hidden;
+    menu.hidden = !open;
+    profileBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
 
   /* ---------- home ---------- */
   function initHome() {
@@ -337,10 +373,7 @@
     var modal = $("#installModal");
     if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) modal.hidden = true; });
     var more = $("#moreBtn");
-    if (more) more.addEventListener("click", function () {
-      $("#mainNav").classList.toggle("open");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
+    if (more) more.addEventListener("click", function () { setDrawer(true); });
     setTimeout(function () {
       var splash = $("#splash");
       if (splash) { splash.classList.add("hide"); setTimeout(function () { splash.remove(); }, 450); }
@@ -881,11 +914,36 @@
   function simpleHash(s) { return String(D.hashStr("bus360$" + s)); }
   function updateAuthUI() {
     var logged = !!state.session;
+    var name = logged ? (state.session.name || "Traveller") : "";
+    var first = logged ? String(name).trim().split(/\s+/)[0] : "";
+    var initial = logged ? (first.charAt(0) || "T").toUpperCase() : "👤";
+    var sub = logged ? (state.session.email || state.session.phone || "") : "";
     $("#loginBtn").hidden = logged;
-    $("#logoutBtn").hidden = !logged;
-    var chip = $("#userChip");
-    chip.hidden = !logged;
-    if (logged) chip.textContent = "Hi, " + (state.session.name || state.session.email);
+    $("#accountWrap").hidden = !logged;
+    var drawerLogin = $("#drawerLoginBtn");
+    if (drawerLogin) drawerLogin.hidden = logged;
+    ["#profileAvatar", "#accountAvatar", "#drawerAvatar", "#profilePageAvatar"].forEach(function (id) {
+      var el = $(id); if (el) el.textContent = initial;
+    });
+    var pn = $("#profileName"); if (pn) pn.textContent = first || "Account";
+    var an = $("#accountName"); if (an) an.textContent = logged ? "Hi, " + first : "Hi, traveller";
+    var as = $("#accountSub"); if (as) as.textContent = sub;
+    var dn = $("#drawerName"); if (dn) dn.textContent = logged ? "Hi, " + first : "Welcome to BUS360";
+    var ds = $("#drawerSub"); if (ds) ds.textContent = logged ? sub : "Login for faster bookings";
+    var wl = $("#welcomeLine");
+    if (wl) { wl.hidden = !logged; wl.textContent = logged ? "Hi, " + first + " 👋" : ""; }
+    var ppn = $("#profilePageName"); if (ppn) ppn.textContent = logged ? name : "Guest";
+    var pps = $("#profilePageSub"); if (pps) pps.textContent = logged ? sub : "Login to see your details";
+    var summary = $("#profileSummary");
+    if (summary) summary.innerHTML = logged
+      ? "<div><span>Name</span><strong>" + esc(name) + "</strong></div>" +
+        "<div><span>Email</span><strong>" + esc(state.session.email || "—") + "</strong></div>" +
+        "<div><span>Phone</span><strong>" + esc(state.session.phone || "Not added") + "</strong></div>" +
+        "<div><span>Bookings</span><strong>" + state.bookings.length + "</strong></div>"
+      : "<div><span>Status</span><strong>Not logged in</strong></div>";
+    var plo = $("#profileLogoutBtn"); if (plo) plo.hidden = !logged;
+    var pli = $("#profileLoginBtn"); if (pli) pli.hidden = logged;
+    if (!logged) closeAccountMenu();
   }
   $("#authToggle").addEventListener("click", function () {
     state.authMode = state.authMode === "login" ? "register" : "login";
@@ -929,9 +987,13 @@
     toast("Welcome to BUS360, " + state.session.name);
     show("home");
   });
-  $("#logoutBtn").addEventListener("click", function () {
-    state.session = null; save("session", null); updateAuthUI(); toast("Logged out");
-  });
+  function doLogout() {
+    state.session = null; save("session", null);
+    closeAccountMenu(); closeDrawer(); updateAuthUI(); toast("Logged out"); show("home");
+  }
+  $("#logoutBtn").addEventListener("click", doLogout);
+  var profileLogout = $("#profileLogoutBtn");
+  if (profileLogout) profileLogout.addEventListener("click", doLogout);
 
   /* ---------- admin (demo) ---------- */
   function renderAdmin() {

@@ -1,6 +1,6 @@
 /* BUS360 PWA service worker — network-first so updates show immediately,
    app-shell + runtime cache fallback for offline use. */
-var CACHE = "bus360-v20261227-app1";
+var CACHE = "bus360-v20261227-header1";
 var SHELL = ["./", "./index.html", "./style.css", "./data.js", "./travel-data.js",
   "./script.js", "./logo.svg", "./manifest.json",
   "./icons/icon-192.png", "./icons/icon-512.png",
