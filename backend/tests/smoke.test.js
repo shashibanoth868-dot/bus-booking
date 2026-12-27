@@ -215,6 +215,28 @@ async function main() {
     r = await call('GET', '/api/hotels?city=Hyderabad');
     check('hotels Hyderabad', r.status === 200 && r.data.count === 10 &&
       r.data.hotels.every((h) => h.pricePerNight > 0 && h.rooms.length === 3));
+    r = await call('GET', '/api/location/nearest?lat=17.385&lng=78.487');
+    check('nearest city Hyderabad', r.status === 200 && r.data.nearestCity.name === 'Hyderabad' &&
+      r.data.nearestHotelCity.name === 'Hyderabad', JSON.stringify(r.data));
+    r = await call('GET', '/api/location/nearest');
+    check('nearest city rejects missing coords', r.status === 400);
+    r = await call('GET', '/api/hotels/near?lat=17.385&lng=78.487&limit=20');
+    check('hotels near Hyderabad sorted by distance', r.status === 200 && r.data.count === 20 &&
+      r.data.hotels.slice(0, 10).every((h) => h.city === 'Hyderabad') &&
+      r.data.hotels.every((h, i) => i === 0 || r.data.hotels[i - 1].distanceKm <= h.distanceKm) &&
+      r.data.hotels[0].distanceKm <= 1, JSON.stringify(r.data && r.data.hotels && r.data.hotels[0]));
+    const nearHotel = r.data.hotels[0];
+    check('near hotel has demo phone/photos/maps', /^1800 419 \d{4}$/.test(nearHotel.phone) &&
+      nearHotel.photos.length === 5 && nearHotel.mapsUrl.startsWith('https://www.google.com/maps/search/?api=1&query=') &&
+      nearHotel.directionsUrl.includes('origin=17.385,78.487'));
+    r = await call('GET', `/api/hotels/${nearHotel.id}?lat=17.385&lng=78.487`);
+    check('hotel detail API', r.status === 200 && r.data.hotel.id === nearHotel.id &&
+      r.data.hotel.description.length > 20 && r.data.hotel.policies.length >= 3 &&
+      r.data.hotel.rooms.length === 3 && r.data.hotel.distanceKm <= 1);
+    r = await call('GET', '/api/hotels/NOPE-404');
+    check('hotel detail 404', r.status === 404);
+    r = await call('GET', '/api/hotels/near');
+    check('hotels near rejects missing coords', r.status === 400);
     r = await call('GET', '/api/metro/systems');
     check('metro systems + stations', r.status === 200 && r.data.count >= 15 &&
       r.data.totalStations > 500, `systems=${r.data && r.data.count} stations=${r.data && r.data.totalStations}`);

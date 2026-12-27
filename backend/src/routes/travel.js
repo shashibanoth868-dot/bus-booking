@@ -5,6 +5,7 @@ const express = require('express');
 const db = require('../data/db');
 const T = require('../data/travel');
 const providers = require('../providers');
+const { CITIES } = require('../data/seed');
 const { isValidDate } = require('../utils');
 
 const router = express.Router();
@@ -85,15 +86,100 @@ router.get('/trains', (req, res) => {
   res.json({ count: trains.length, demo: true, note: demoNote('train'), trains });
 });
 
-// GET /api/hotels?city=Hyderabad&maxPrice=&minRating=&sort=price|rating
+/* ---------- location + nearest hotels ---------- */
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad;
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+function parseLatLng(req) {
+  const lat = Number(req.query.lat), lng = Number(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+      lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { lat, lng };
+}
+function cityDistanceKm(cityName, loc) {
+  const c = CITIES.find((x) => x.name === cityName);
+  if (!c || c.lat == null) return null;
+  return Math.round(haversineKm(loc.lat, loc.lng, c.lat, c.lng));
+}
+function hotelMapsUrl(h) {
+  return 'https://www.google.com/maps/search/?api=1&query=' +
+    encodeURIComponent(`${h.name}, ${h.area}, ${h.city}`);
+}
+function enrichHotel(h, loc) {
+  return { ...h, demo: true, demoPhone: true,
+    distanceKm: loc ? cityDistanceKm(h.city, loc) : null,
+    mapsUrl: hotelMapsUrl(h),
+    directionsUrl: loc ? 'https://www.google.com/maps/dir/?api=1&origin=' +
+      `${loc.lat},${loc.lng}&destination=` +
+      encodeURIComponent(`${h.name}, ${h.area}, ${h.city}`) : null };
+}
+
+// GET /api/location/nearest?lat=17.385&lng=78.487
+router.get('/location/nearest', (req, res) => {
+  const loc = parseLatLng(req);
+  if (!loc) return res.status(400).json({ error: 'lat and lng query parameters are required and must be valid coordinates' });
+  const ranked = CITIES.filter((c) => c.lat != null)
+    .map((c) => ({ name: c.name, state: c.state, code: c.code, lat: c.lat, lng: c.lng,
+      distanceKm: Math.round(haversineKm(loc.lat, loc.lng, c.lat, c.lng)) }))
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+  const hotelRanked = T.hotelCities
+    .map((name) => ({ name, distanceKm: cityDistanceKm(name, loc) }))
+    .filter((c) => c.distanceKm != null)
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+  res.json({ location: loc, nearestCity: ranked[0] || null,
+    nearestHotelCity: hotelRanked[0] || null, nearbyCities: ranked.slice(0, 5) });
+});
+
+// GET /api/hotels/near?lat=17.385&lng=78.487&limit=20 — nearest first
+router.get('/hotels/near', (req, res) => {
+  const loc = parseLatLng(req);
+  if (!loc) return res.status(400).json({ error: 'lat and lng query parameters are required and must be valid coordinates' });
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+  const cities = T.hotelCities
+    .map((name) => ({ name, km: cityDistanceKm(name, loc) }))
+    .filter((c) => c.km != null).sort((a, b) => a.km - b.km).slice(0, 6);
+  let hotels = [];
+  cities.forEach((c) => {
+    hotels = hotels.concat(persist('hotels', T.hotelsForCity(c.name))
+      .map((h) => enrichHotel(h, loc)));
+  });
+  hotels.sort((a, b) => a.distanceKm - b.distanceKm || b.rating - a.rating);
+  hotels = hotels.slice(0, limit);
+  res.json({ count: hotels.length, location: loc,
+    nearestHotelCity: cities[0] ? cities[0].name : null,
+    demo: true, note: demoNote('hotel'), hotels });
+});
+
+// GET /api/hotels?city=Hyderabad&maxPrice=&minRating=&sort=price|rating|distance&lat=&lng=
 router.get('/hotels', (req, res) => {
   const city = T.hotelCities.find((c) => c.toLowerCase() === String(req.query.city || '').toLowerCase());
   if (!city) return res.status(400).json({ error: 'city must be one of /api/hotel-cities' });
-  let hotels = persist('hotels', T.hotelsForCity(city));
+  const loc = parseLatLng(req);
+  let hotels = persist('hotels', T.hotelsForCity(city)).map((h) => enrichHotel(h, loc));
   if (req.query.maxPrice) hotels = hotels.filter((h) => h.pricePerNight <= Number(req.query.maxPrice));
   if (req.query.minRating) hotels = hotels.filter((h) => h.rating >= Number(req.query.minRating));
-  hotels.sort((a, b) => req.query.sort === 'rating' ? b.rating - a.rating : a.pricePerNight - b.pricePerNight);
+  hotels.sort((a, b) => req.query.sort === 'rating' ? b.rating - a.rating
+    : req.query.sort === 'distance'
+      ? (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9) || b.rating - a.rating
+      : a.pricePerNight - b.pricePerNight);
   res.json({ count: hotels.length, city, demo: true, note: demoNote('hotel'), hotels });
+});
+
+// GET /api/hotels/:id?lat=&lng= — full detail, demo phone, photos, maps URL
+router.get('/hotels/:id', (req, res) => {
+  const loc = parseLatLng(req);
+  for (const city of T.hotelCities) {
+    const found = T.hotelsForCity(city).find((h) => h.id === req.params.id);
+    if (found) {
+      persist('hotels', [found]);
+      return res.json({ demo: true, note: demoNote('hotel'), hotel: enrichHotel(found, loc) });
+    }
+  }
+  return res.status(404).json({ error: 'Hotel not found' });
 });
 
 // Metro: systems, stations, route+fare

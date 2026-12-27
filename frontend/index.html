@@ -12,10 +12,19 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#E85D26">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BUS360">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261227-hero2">
+<link rel="stylesheet" href="style.css?v=20261227-app1">
 </head>
 <body>
+<div id="splash" class="splash" aria-hidden="true">
+  <img src="logo.svg" alt="" width="96" height="96">
+  <strong>BUS<em>360</em></strong>
+  <span>Your Journey, Your Seat, Your Experience.</span>
+</div>
 <header class="topbar">
   <div class="topbar-inner">
     <button class="brand" data-nav="home" aria-label="BUS360 home">
@@ -37,6 +46,7 @@
     </nav>
     <div class="auth-area">
       <span id="userChip" class="user-chip" hidden></span>
+      <button id="installBtn" class="btn primary small" type="button">📲 Install App</button>
       <button id="loginBtn" class="btn ghost small" data-nav="auth">Login / Register</button>
       <button id="logoutBtn" class="btn ghost small" hidden>Logout</button>
       <button id="menuBtn" class="menu-btn" aria-label="Menu">☰</button>
@@ -112,6 +122,7 @@
         <p id="nearBoarding" class="muted"></p>
         <div id="nearRoutes" class="route-grid near-routes"></div>
       </div>
+      <div id="nearHotelsWrap" class="near-hotels-wrap"></div>
       <p id="searchError" class="error" hidden></p>
       <div id="recentWrap" class="recent" hidden>
         <span>Recent searches:</span><span id="recentList"></span>
@@ -405,9 +416,24 @@
   <p class="muted">Built by Banoth Shashikanth · Buses · Govt RTC · Flights · Trains · Hotels · Metro · Demo data until provider keys connected</p>
 </footer>
 
+<nav class="bottom-nav" id="bottomNav" aria-label="App navigation">
+  <button type="button" data-nav="home" class="bottom-btn active"><span>🏠</span>Home</button>
+  <button type="button" data-nav="search" class="bottom-btn"><span>🚌</span>Search</button>
+  <button type="button" data-nav="hotels" class="bottom-btn"><span>🏨</span>Hotels</button>
+  <button type="button" data-nav="bookings" class="bottom-btn"><span>🎫</span>Bookings</button>
+  <button type="button" id="moreBtn" class="bottom-btn"><span>☰</span>More</button>
+</nav>
+<div id="installModal" class="install-modal" hidden role="dialog" aria-modal="true" aria-labelledby="installTitle">
+  <div class="install-card glass">
+    <img src="logo.svg" alt="" width="64" height="64">
+    <h3 id="installTitle">Install BUS360 app</h3>
+    <div id="installSteps"></div>
+    <button type="button" class="btn primary big" id="installCloseBtn">Got it</button>
+  </div>
+</div>
 <div id="toast" class="toast" hidden></div>
-<script src="travel-data.js?v=20261227-hero2"></script>
-<script src="data.js?v=20261227-hero2"></script>
-<script src="script.js?v=20261227-hero2"></script>
+<script src="travel-data.js?v=20261227-app1"></script>
+<script src="data.js?v=20261227-app1"></script>
+<script src="script.js?v=20261227-app1"></script>
 </body>
 </html>

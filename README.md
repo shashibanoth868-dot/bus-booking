@@ -30,10 +30,14 @@ plus a Node.js + Express REST API with a SQLite database.
   nearby boarding points and near-me routes, last location remembered in
   localStorage with a refresh button. Works on the HTTPS GitHub Pages site;
   on iPhone enable Precise Location for exact area.
-- **BUS360 logo / PWA** — orange rounded badge with a stylised bus front,
-  360° orbit arrow and road curve (`frontend/logo.svg`), used in the header,
-  footer, tickets, favicon, apple-touch-icon and PWA manifest icons
-  (192 / 512 / maskable) with a network-first service worker.
+- **BUS360 app (installable PWA)** — orange logo, splash screen, mobile
+  bottom navigation (Home/Search/Hotels/Bookings/More), **Install App**
+  button (Android/Chrome install prompt; iPhone Safari Share → Add to
+  Home Screen instructions), manifest shortcuts (Search Buses, My
+  Bookings, Hotels Near Me), offline app-shell service worker. This is a
+  PWA — not a Play Store / App Store listing (those need developer
+  accounts/fees). Install: Android Chrome → Install App button or ⋮ →
+  Install app; iPhone Safari → Share → Add to Home Screen.
 - **India-wide data** — 106 cities across 34 states/UTs, 49 operators (12 private + **37 state government RTCs**),
   **buses on all 11,130 city-pair routes** — 250 curated demo buses on
   63 popular routes plus deterministic generated demo buses (6–8 per route,
@@ -71,8 +75,15 @@ plus a Node.js + Express REST API with a SQLite database.
   classes SL/3A/2A/1A/CC/EC with fares + CNF/RAC/WL demo availability,
   passenger details, demo payment, PNR ticket (not IRCTC).
 - **Hotels** — 41 cities, 10 demo hotels per city, price/rating filters,
-  sorting, room types (Deluxe/Premium/Suite) with amenities, guest details,
-  demo payment, confirmation voucher.
+  sorting (incl. **nearest first** when location is known), room types
+  (Deluxe/Premium/Suite), guest details, demo payment, confirmation voucher.
+  **Hotels near you:** after fetching current location, the homepage shows
+  the nearest hotels (distance from you, price/night, rating, amenities)
+  with direct Book / View details and “View all hotels near me”.
+  **Hotel detail:** photo gallery (generated demo photos, tap thumbnails),
+  description, amenities, policies, check-in/out times, demo property
+  phone (`tel:` link, labelled demo), address + **View on Google Maps**
+  and **Directions from my location** links.
 - **Metro** — 19 operating Indian metro systems (Hyderabad, Delhi, Namma
   Bengaluru, Chennai, Mumbai, Kolkata, Pune, Ahmedabad, Kochi, Lucknow,
   Jaipur, Nagpur, Indore, Patna, Gurugram, Noida, Kanpur, Agra, Bhopal),
@@ -118,6 +129,11 @@ plus a Node.js + Express REST API with a SQLite database.
 | POST/GET | `/api/bookings` | Create / list bookings |
 | GET | `/api/bookings/:id` | Booking detail |
 | POST | `/api/bookings/:id/cancel` | Cancel booking |
+| GET | `/api/location/nearest?lat=&lng=` | Nearest city + nearest hotel city |
+| GET | `/api/hotels/near?lat=&lng=&limit=` | Nearest hotels, distance-sorted |
+| GET | `/api/hotels?city=&sort=distance&lat=&lng=` | Hotels in a city |
+| GET | `/api/hotels/:id?lat=&lng=` | Hotel detail (demo phone, photos, Maps URL) |
+| GET | `/api/providers` | Provider key status (demo/live per module) |
 | POST | `/api/payments/demo` | Demo payment |
 | GET | `/api/admin/stats`, `/api/admin/bookings` | Admin data |
 | POST/PUT/DELETE | `/api/admin/buses[/:id]` | Manage buses |
@@ -140,7 +156,7 @@ without the backend it runs fully on `localStorage`.
 
 ### Tests
 ```bash
-cd backend && npm test    # 52 API smoke tests
+cd backend && npm test    # 88 API smoke tests
 ```
 The frontend booking flow (search → filter → 3D seat select → boarding →
 passengers → offer → demo payment → ticket → cancel → auth → admin) is
@@ -167,6 +183,9 @@ bus-booking/
 ## Limitations / next steps
 - Demo inventory only — connect a real operator/GDS API for live seats.
 - Demo payments only — wire Razorpay live keys + webhooks for real payments.
-- Backend is not deployed publicly (GitHub Pages serves the frontend only);
-  deploy `backend/` to Render/Railway/a VPS and set the frontend API base.
+- Backend is not deployed publicly (GitHub Pages serves the frontend only).
+  Deploy options when ready: Render/Railway/Fly.io/a VPS — set env keys
+  (see `backend/.env.example`), `CORS_ORIGIN=https://shashibanoth868-dot.github.io`,
+  then point the frontend API base at the deployed URL. (Render signup
+  previously asked for card verification; nothing was entered.)
 - Admin auth is a demo token; add real admin accounts before production.

@@ -39,6 +39,10 @@ buses. Demo inventory only, not live availability.
 - **Travel modules:** `GET /api/govt-operators` (37 RTCs), `/api/airports`,
   `/api/flights?from=HYD&to=DEL` + `/api/flights/:id/seats`, `/api/stations`,
   `/api/trains?from=SC&to=NDLS&class=3A`, `/api/hotels?city=Hyderabad`,
+  `/api/location/nearest?lat=&lng=`, `/api/hotels/near?lat=&lng=&limit=`
+  (nearest hotels sorted by `distanceKm`, with demo property phone, photo
+  list, Google Maps + directions URLs), `/api/hotels/:id?lat=&lng=`
+  (full hotel detail),
   `/api/metro/systems`, `/api/metro/route?city=&from=&to=`,
   `GET /api/buses?...&govt=true`, typed bookings via `POST /api/bookings`
   (`type: flight|train|hotel|metro|bus`), `GET /api/providers`.

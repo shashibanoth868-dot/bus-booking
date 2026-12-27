@@ -218,7 +218,7 @@ const COORDS = {
   Bengaluru:[12.972,77.595],Mysuru:[12.296,76.639],Hubballi:[15.364,75.124],Mangaluru:[12.914,74.856],Belagavi:[15.850,74.497],Kalaburagi:[17.329,76.834],
   Chennai:[13.083,80.270],Coimbatore:[11.017,76.956],Madurai:[9.925,78.120],Tiruchirappalli:[10.790,78.704],Salem:[11.664,78.146],Vellore:[12.917,79.132],Puducherry:[11.941,79.808],Pondicherry:[11.941,79.808],
   Kochi:[9.932,76.267],Thiruvananthapuram:[8.524,76.937],Kozhikode:[11.258,75.780],Thrissur:[10.528,76.214],
-  Mumbai:[19.076,72.878],Pune:[18.520,73.857],Nagpur:[21.146,79.088],Nashik:[19.998,73.790],Aurangabad:[19.876,75.343],Kolhapur:[16.705,74.243],Solapur:[17.660,75.906],Goa:[15.491,73.827],Margao:[15.283,73.986],
+  Mumbai:[19.076,72.878],Pune:[18.520,73.857],Nagpur:[21.146,79.088],Nashik:[19.998,73.790],Aurangabad:[19.876,75.343],Kolhapur:[16.705,74.243],Solapur:[17.660,75.906],Goa:[15.491,73.827],Panaji:[15.491,73.827],Margao:[15.283,73.986],
   Delhi:[28.614,77.209],Gurugram:[28.459,77.027],Noida:[28.535,77.391],Lucknow:[26.847,80.947],Kanpur:[26.449,80.332],Agra:[27.177,78.008],Varanasi:[25.318,82.974],Prayagraj:[25.435,81.846],Meerut:[28.984,77.706],Ghaziabad:[28.669,77.453],Gorakhpur:[26.760,83.374],
   Jaipur:[26.912,75.787],Jodhpur:[26.239,73.024],Udaipur:[24.585,73.712],Kota:[25.213,75.865],Ajmer:[26.450,74.639],Bikaner:[28.022,73.312],
   Ahmedabad:[23.023,72.571],Surat:[21.170,72.831],Vadodara:[22.307,73.181],Rajkot:[22.303,70.802],Gandhinagar:[23.223,72.650],

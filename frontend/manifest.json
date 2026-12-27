@@ -1,5 +1,5 @@
 {
-  "name": "BUS360 \u2014 Bus, Flight, Train, Hotel, Metro",
+  "name": "BUS360 — Bus, Flight, Train, Hotel, Metro",
   "short_name": "BUS360",
   "description": "Your Journey, Your Seat, Your Experience. Travel booking for India (demo data until provider API keys are connected).",
   "start_url": "./index.html",
@@ -32,6 +32,50 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "id": "./index.html",
+  "lang": "en-IN",
+  "categories": [
+    "travel",
+    "transportation"
+  ],
+  "shortcuts": [
+    {
+      "name": "Search Buses",
+      "short_name": "Buses",
+      "description": "Search buses on all routes",
+      "url": "./index.html?view=search",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "My Bookings",
+      "short_name": "Bookings",
+      "description": "View and cancel bookings",
+      "url": "./index.html?view=bookings",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Hotels Near Me",
+      "short_name": "Hotels",
+      "description": "Nearest hotels from your location",
+      "url": "./index.html?view=hotels-near",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

@@ -280,6 +280,20 @@
         hue: Math.floor(rnd() * 40) + 14
       });
     }
+    hotels.forEach(function (h, idx) {
+      h.address = h.area + ", " + h.city;
+      /* Demo property number only — toll-free style placeholder, not a real hotel. */
+      h.phone = "1800 419 " + String(1000 + ((seed + idx * 137) % 9000));
+      h.checkInTime = "12:00 PM"; h.checkOutTime = "11:00 AM";
+      h.description = h.name + " is a " + h.stars + "-star stay in " + h.area + ", " + h.city +
+        ", rated " + h.rating.toFixed(1) + " by " + h.ratingCount.toLocaleString("en-IN") +
+        " guests (demo listing). Rooms come with " + h.amenities.slice(0, 3).join(", ").toLowerCase() +
+        " and easy access to the main parts of " + h.city + ".";
+      h.policies = ["Check-in " + h.checkInTime + " · Check-out " + h.checkOutTime,
+        "Government ID required at check-in", "Children below 6 stay free with parents (demo)",
+        "Free cancellation on refundable rooms (demo)", "Pets not allowed"];
+      h.photos = ["Exterior", "Lobby", "Deluxe Room", "Restaurant", "Pool & Deck"];
+    });
     return hotels.sort(function (a, b) { return b.rating - a.rating; });
   }
 

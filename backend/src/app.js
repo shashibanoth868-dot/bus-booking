@@ -46,6 +46,8 @@ app.get('/', (req, res) => res.json({
     'GET /api/providers', 'GET /api/govt-operators', 'GET /api/airports', 'GET /api/stations',
     'GET /api/flights?from=HYD&to=DEL&date=', 'GET /api/flights/:id/seats?date=',
     'GET /api/trains?from=SC&to=NDLS&date=&class=3A', 'GET /api/hotels?city=Hyderabad',
+    'GET /api/location/nearest?lat=&lng=', 'GET /api/hotels/near?lat=&lng=&limit=',
+    'GET /api/hotels/:id?lat=&lng=',
     'GET /api/metro/systems', 'GET /api/metro/route?city=Hyderabad&from=&to=',
     'POST /api/payments/demo', 'POST /api/payments/razorpay/order', 'POST /api/payments/razorpay/verify',
     'GET /api/admin/stats', 'GET /api/admin/bookings',

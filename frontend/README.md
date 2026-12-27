@@ -23,7 +23,13 @@ Live site: https://shashibanoth868-dot.github.io/bus-booking/frontend/
   (Government filter)
 - **Flights**: 50 airports, filters/sort, seat map, PNR ticket
 - **Trains**: 60 stations, SL/3A/2A/1A/CC/EC fares + CNF/RAC/WL demo status
-- **Hotels**: 41 cities, filters/sort, room types, voucher
+- **Hotels**: 41 cities, filters/sort (incl. nearest first), room types,
+  voucher; **Hotels near you** after fetching current location (direct
+  booking), hotel detail with photo gallery, demo property phone,
+  View on Google Maps + directions
+- **Installable app (PWA)**: Install App button, splash, mobile bottom
+  nav, offline shell. Android: Chrome → Install App. iPhone: Safari →
+  Share → Add to Home Screen. Not on Play Store/App Store.
 - **Metro**: 19 systems / 733 stations, route+fare, DEMO ticket
   (NOT VALID FOR TRAVEL)
 - Unified My Bookings across all modules with type badges + cancel

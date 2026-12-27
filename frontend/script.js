@@ -62,6 +62,7 @@
     state.view = view;
     $$(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + view); });
     $$(".nav-btn").forEach(function (b) { b.classList.toggle("active", b.dataset.nav === view); });
+    $$(".bottom-btn[data-nav]").forEach(function (b) { b.classList.toggle("active", b.dataset.nav === view); });
     $("#mainNav").classList.remove("open");
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (view === "bookings") renderBookings();
@@ -132,6 +133,7 @@
     renderCities("");
     renderRecent();
     wireLocationButton();
+    wireInstall();
     updateAuthUI(); updateBookingCount();
   }
   function renderCities(q) {
@@ -224,6 +226,7 @@
     var btn = $("#locBtn");
     if (btn) btn.innerHTML = "📍 Refresh my location";
     renderNear(loc);
+    try { document.dispatchEvent(new CustomEvent("bus360:location", { detail: loc })); } catch (e) {}
   }
   function reverseGeocodeArea(lat, lng) {
     if (!window.fetch) return Promise.resolve(null);
@@ -276,6 +279,7 @@
           btn.innerHTML = "📍 Use my current location";
           var status = $("#locStatus");
           if (status) status.textContent = errMsg;
+          try { document.dispatchEvent(new CustomEvent("bus360:location-denied", { detail: errMsg })); } catch (e) {}
           toast("Location not detected — manual search still works");
           return;
         }
@@ -286,6 +290,72 @@
   }
   window.BUS360_LOCATION = { detect: detectLocation, nearestCity: D.nearestCity,
     apply: applyLocation, last: function () { return lastLocation; } };
+
+  /* ---------- PWA install (app) ---------- */
+  var deferredInstall = null;
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true;
+  }
+  function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent || ""); }
+  function updateInstallUI() {
+    var btn = $("#installBtn");
+    if (btn) btn.hidden = isStandalone();
+  }
+  function showInstallHelp() {
+    var modal = $("#installModal"), steps = $("#installSteps");
+    if (!modal || !steps) return;
+    steps.innerHTML = isIOS()
+      ? "<p><strong>iPhone / iPad (Safari):</strong></p><ol class='install-steps'>" +
+        "<li>Tap the <strong>Share</strong> button (square with arrow) in Safari</li>" +
+        "<li>Scroll and tap <strong>Add to Home Screen</strong></li>" +
+        "<li>Tap <strong>Add</strong> — BUS360 app icon appears on your home screen</li></ol>" +
+        "<p class='muted'>Note: use Safari; Chrome on iPhone cannot install apps.</p>"
+      : "<p><strong>Android / Chrome:</strong></p><ol class='install-steps'>" +
+        "<li>Tap the browser <strong>⋮ menu</strong></li>" +
+        "<li>Tap <strong>Install app</strong> / <strong>Add to Home screen</strong></li>" +
+        "<li>Tap <strong>Install</strong> — BUS360 opens like a real app, full screen</li></ol>";
+    modal.hidden = false;
+  }
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault(); deferredInstall = e; updateInstallUI();
+  });
+  window.addEventListener("appinstalled", function () {
+    deferredInstall = null; updateInstallUI(); toast("BUS360 app installed 🎉");
+  });
+  function wireInstall() {
+    updateInstallUI();
+    var btn = $("#installBtn");
+    if (btn) btn.addEventListener("click", function () {
+      if (deferredInstall) {
+        deferredInstall.prompt();
+        deferredInstall.userChoice.then(function () { deferredInstall = null; updateInstallUI(); });
+      } else showInstallHelp();
+    });
+    var close = $("#installCloseBtn");
+    if (close) close.addEventListener("click", function () { $("#installModal").hidden = true; });
+    var modal = $("#installModal");
+    if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) modal.hidden = true; });
+    var more = $("#moreBtn");
+    if (more) more.addEventListener("click", function () {
+      $("#mainNav").classList.toggle("open");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    setTimeout(function () {
+      var splash = $("#splash");
+      if (splash) { splash.classList.add("hide"); setTimeout(function () { splash.remove(); }, 450); }
+    }, 650);
+    /* Manifest shortcut deep-links: ?view=search|bookings|hotels-near */
+    try {
+      var view = new URLSearchParams(location.search).get("view");
+      if (view === "hotels-near") {
+        show("home");
+        setTimeout(function () { var b = $("#locBtn"); if (b) b.click(); }, 400);
+      } else if (view && $("#view-" + view)) show(view);
+    } catch (e) {}
+  }
+  window.BUS360_PWA = { isStandalone: isStandalone, isIOS: isIOS,
+    showInstallHelp: showInstallHelp, updateInstallUI: updateInstallUI };
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register("sw.js").catch(function () {});
   }
@@ -980,7 +1050,7 @@
   window.BUS360_APP = { show: show, state: state, save: save, toast: toast, money: money,
     esc: esc, prettyDate: prettyDate, todayStr: todayStr, renderBookings: renderBookings,
     updateBookingCount: updateBookingCount, apiPost: apiPost, renderTicket: renderTicket,
-    doSearch: doSearch, applyFilters: applyFilters };
+    doSearch: doSearch, applyFilters: applyFilters, apiBase: API_BASE };
   initHome();
   detectApi();
 })();
@@ -1318,7 +1388,8 @@
   }
 
   /* ================= HOTELS ================= */
-  var htState = { results: [], hotel: null, city: null, checkin: null, checkout: null, guests: 2, rooms: 1, nights: 1 };
+  var htState = { results: [], hotel: null, city: null, checkin: null, checkout: null, guests: 2, rooms: 1, nights: 1, nearMode: false };
+  var userLoc = (window.BUS360_LOCATION && window.BUS360_LOCATION.last()) || null;
   function hotelArt(h) {
     return '<svg class="hotel-art" viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' +
       esc(h.name) + '"><rect width="320" height="150" fill="hsl(' + h.hue + ',45%,88%)"/>' +
@@ -1332,6 +1403,51 @@
       }).join("") +
       '<rect x="148" y="112" width="24" height="22" fill="#252525"/>' +
       '<rect y="134" width="320" height="16" fill="#39845B" opacity=".55"/></svg>';
+  }
+  /* Generated SVG photo scenes (no external hotlinks to break). */
+  function hotelPhoto(h, idx) {
+    var labels = h.photos || ["Exterior", "Lobby", "Deluxe Room", "Restaurant", "Pool & Deck"];
+    var label = labels[idx % labels.length];
+    var sky = "hsl(" + ((h.hue + idx * 9) % 60 + 14) + ",55%," + (86 - idx * 3) + "%)";
+    var scenes = [
+      '<rect x="96" y="38" width="128" height="96" rx="8" fill="#FFFFFF" stroke="#E8E1D8"/><rect x="96" y="38" width="128" height="18" rx="8" fill="#E85D26"/><rect x="148" y="112" width="24" height="22" fill="#252525"/>',
+      '<rect x="40" y="60" width="240" height="74" rx="10" fill="#FFFFFF" stroke="#E8E1D8"/><rect x="70" y="92" width="180" height="16" rx="8" fill="#C94B1C"/><circle cx="160" cy="52" r="16" fill="#D6A84B"/>',
+      '<rect x="52" y="78" width="216" height="42" rx="10" fill="#FFFFFF" stroke="#E8E1D8"/><rect x="52" y="66" width="70" height="30" rx="10" fill="#FDF0E7" stroke="#E8E1D8"/><rect x="52" y="104" width="216" height="16" fill="#E85D26"/>',
+      '<circle cx="110" cy="96" r="34" fill="#FFFFFF" stroke="#E8E1D8"/><circle cx="210" cy="96" r="34" fill="#FFFFFF" stroke="#E8E1D8"/><rect x="104" y="52" width="12" height="26" fill="#D6A84B"/><rect x="204" y="52" width="12" height="26" fill="#D6A84B"/>',
+      '<rect x="36" y="88" width="248" height="42" rx="20" fill="#39845B" opacity=".65"/><path d="M36 104 Q90 88 140 104 T244 104 T284 100" stroke="#FFFFFF" stroke-width="5" fill="none"/><circle cx="262" cy="36" r="18" fill="#E85D26"/>'
+    ];
+    return '<svg class="hotel-photo" viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' +
+      esc(h.name + " — " + label) + '"><rect width="320" height="150" fill="' + sky + '"/>' +
+      scenes[idx % scenes.length] +
+      '<rect y="134" width="320" height="16" fill="#39845B" opacity=".45"/></svg>';
+  }
+  function hotelGalleryHtml(h) {
+    var labels = h.photos || ["Exterior", "Lobby", "Deluxe Room", "Restaurant", "Pool & Deck"];
+    return '<div class="hotel-gallery"><div id="htPhotoMain">' + hotelPhoto(h, 0) +
+      '<span class="photo-label" id="htPhotoLabel">' + esc(labels[0]) + " · demo photo</span></div>" +
+      '<div class="photo-thumbs">' + labels.map(function (label, i) {
+        return '<button type="button" class="photo-thumb' + (i === 0 ? " active" : "") +
+          '" data-ht-photo="' + i + '" aria-label="View ' + esc(label) + ' photo">' +
+          hotelPhoto(h, i) + "<span>" + esc(label) + "</span></button>";
+      }).join("") + "</div></div>";
+  }
+  function hotelMapsQuery(h) { return encodeURIComponent(h.name + ", " + h.area + ", " + h.city); }
+  function hotelLocationHtml(h) {
+    var q = hotelMapsQuery(h);
+    var html = '<div class="hotel-location"><h4>📍 Location</h4><p>' + esc(h.address || (h.area + ", " + h.city)) +
+      (h.distKm != null ? ' · <span class="dist-badge">~' + h.distKm + " km from you</span>" : "") + "</p>" +
+      '<div class="map-preview" aria-hidden="true"><span class="map-pin">📍</span><span>' +
+      esc(h.area) + " · " + esc(h.city) + '</span><span class="muted">Preview only — open Google Maps for the live map</span></div>' +
+      '<p class="hotel-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' +
+      q + '">View on Google Maps</a> ';
+    if (userLoc && userLoc.lat != null) {
+      html += '<a class="btn outline" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=' +
+        userLoc.lat + "," + userLoc.lng + "&destination=" + q + '">Directions from my location</a> ';
+    }
+    html += '<a class="btn outline" href="tel:' + esc(String(h.phone || "").replace(/\s/g, "")) +
+      '">📞 Call property: ' + esc(h.phone || "") + "</a></p>" +
+      '<p class="muted">Demo property number — this is a demo listing, not a real hotel.</p></div>';
+    return html;
   }
   function renderHotels() {
     $("#hotelsApp").innerHTML = searchCard("Hotels", T.hotelCities.length +
@@ -1354,7 +1470,8 @@
       '<label>Min rating <select id="htRating"><option value="0">Any</option><option value="4">4.0+</option>' +
       '<option value="4.5">4.5+</option></select></label>' +
       '<label>Sort <select id="htSort"><option value="price">Cheapest</option>' +
-      '<option value="rating">Top rated</option></select></label></div>' +
+      '<option value="rating">Top rated</option>' +
+      '<option value="distance">Nearest first</option></select></label></div>' +
       '<div id="htResults" class="results"></div><div id="htDetail"></div>';
     $("#hotelsApp form").addEventListener("submit", function (e) {
       e.preventDefault();
@@ -1367,7 +1484,8 @@
       htState.city = match; htState.checkin = ci; htState.checkout = co;
       htState.guests = Number($("#htGuests").value); htState.rooms = Number($("#htRooms").value);
       htState.nights = Math.round((new Date(co) - new Date(ci)) / 86400000);
-      htState.results = T.hotelsForCity(match);
+      htState.nearMode = false;
+      htState.results = annotateHotelDistances(T.hotelsForCity(match));
       $("#htBar").hidden = false; $("#htDetail").innerHTML = "";
       renderHotelResults();
     });
@@ -1380,14 +1498,20 @@
   function renderHotelResults() {
     var max = Number($("#htMax").value), minR = Number($("#htRating").value), sort = $("#htSort").value;
     var list = htState.results.filter(function (h) { return h.pricePerNight <= max && h.rating >= minR; })
-      .sort(function (a, b) { return sort === "rating" ? b.rating - a.rating : a.pricePerNight - b.pricePerNight; });
-    $("#htCount").textContent = list.length + " hotel(s) in " + htState.city + " · " +
+      .sort(function (a, b) {
+        if (sort === "rating") return b.rating - a.rating;
+        if (sort === "distance") return (a.distKm == null ? 1e9 : a.distKm) - (b.distKm == null ? 1e9 : b.distKm) || b.rating - a.rating;
+        return a.pricePerNight - b.pricePerNight;
+      });
+    $("#htCount").textContent = list.length + " hotel(s) " +
+      (htState.nearMode ? "near you" : "in " + htState.city) + " · " +
       htState.nights + " night(s) · demo";
     $("#htResults").innerHTML = list.map(function (h) {
       return '<article class="hotel-card glass">' + hotelArt(h) + "<div><div class='op'>" + esc(h.name) +
         "</div><div class='cat'>" + "★".repeat(h.stars) + " · " + esc(h.area) + ", " + esc(h.city) + "</div>" +
         "<span class='rating'>★ " + h.rating.toFixed(1) + "</span> <span class='muted'>" +
         h.ratingCount.toLocaleString("en-IN") + " reviews</span>" +
+        (h.distKm != null ? " <span class='dist-badge'>📍 ~" + h.distKm + " km from you</span>" : "") +
         "<div class='amenities'>" + h.amenities.map(function (a) { return "<span>" + esc(a) + "</span>"; }).join("") + "</div></div>" +
         '<div class="fare-box"><div class="fare">' + money(h.pricePerNight) + '</div><div class="per">per night · ' +
         money(h.pricePerNight * htState.nights * htState.rooms) + " total</div>" +
@@ -1406,11 +1530,23 @@
       var base = room.price * htState.nights * htState.rooms;
       return base + Math.round(base * 0.12);
     }
+    if (h.distKm == null) h.distKm = hotelCityDistanceKm(h.city, userLoc);
     $("#htDetail").innerHTML = '<div class="glass card-pad mt"><h3>' + esc(h.name) + " · " +
-      esc(h.area) + ", " + esc(h.city) + "</h3>" + hotelArt(h) +
+      esc(h.area) + ", " + esc(h.city) + "</h3>" +
+      '<p><span class="rating">★ ' + h.rating.toFixed(1) + "</span> <span class='muted'>" +
+      h.ratingCount.toLocaleString("en-IN") + " reviews · " + "★".repeat(h.stars) + " property</span>" +
+      (h.distKm != null ? ' <span class="dist-badge">📍 ~' + h.distKm + " km from you</span>" : "") + "</p>" +
+      hotelGalleryHtml(h) +
+      "<p>" + esc(h.description || "") + "</p>" +
+      "<h4>Amenities</h4><div class='amenities'>" + h.amenities.map(function (a) {
+        return "<span>" + esc(a) + "</span>"; }).join("") + "</div>" +
+      hotelLocationHtml(h) +
+      "<h4>Policies</h4><ul class='hotel-policies'>" + (h.policies || []).map(function (p) {
+        return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>" +
       '<p class="muted">' + A.prettyDate(htState.checkin) + " → " + A.prettyDate(htState.checkout) +
       " · " + htState.nights + " night(s) · " + htState.guests + " guest(s) · " + htState.rooms +
-      " room(s) · Check-in 12 PM, check-out 11 AM</p>" +
+      " room(s) · Check-in " + esc(h.checkInTime || "12:00 PM") + ", check-out " +
+      esc(h.checkOutTime || "11:00 AM") + "</p><h4>Choose your room</h4>" +
       h.rooms.map(function (r, i) {
         return '<label class="room-option"><input type="radio" name="htRoom" value="' + i + '"' +
           (i === 0 ? " checked" : "") + "> <strong>" + esc(r.type) + "</strong> · " + esc(r.size) +
@@ -1422,6 +1558,14 @@
       contactFields("ht") +
       '<p>Total incl. 12% taxes: <strong id="htTotal">' + money(total()) + "</strong></p>" +
       '<div id="htPayBox">' + payBox("ht", total()) + "</div></div>";
+    $$("[data-ht-photo]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var i = Number(btn.dataset.htPhoto);
+        $("#htPhotoMain").innerHTML = hotelPhoto(h, i) +
+          '<span class="photo-label" id="htPhotoLabel">' + esc((h.photos || [])[i] || "") + " · demo photo</span>";
+        $$("[data-ht-photo]").forEach(function (b) { b.classList.toggle("active", b === btn); });
+      });
+    });
     $$("input[name=htRoom]").forEach(function (r) {
       r.addEventListener("change", function () {
         $("#htTotal").textContent = money(total());
@@ -1444,6 +1588,131 @@
     });
     $("#htDetail").scrollIntoView({ behavior: "smooth" });
   }
+
+  /* ---------- hotels near current location ---------- */
+  function hotelCityDistanceKm(cityName, loc) {
+    if (!loc || loc.lat == null || loc.lng == null) return null;
+    var c = window.BUS360_DATA.cities.filter(function (x) { return x.name === cityName; })[0];
+    if (!c) return null;
+    return Math.round(window.BUS360_DATA.haversineKm(loc.lat, loc.lng, c.lat, c.lng));
+  }
+  function annotateHotelDistances(hotels) {
+    hotels.forEach(function (h) { h.distKm = hotelCityDistanceKm(h.city, userLoc); });
+    return hotels;
+  }
+  /* Nearest hotel cities first; hotels sorted by distance, then rating. */
+  function nearestHotels(loc, limit) {
+    if (!loc || loc.lat == null) return [];
+    var cities = T.hotelCities.map(function (name) {
+      return { name: name, km: hotelCityDistanceKm(name, loc) };
+    }).filter(function (c) { return c.km != null; })
+      .sort(function (a, b) { return a.km - b.km; }).slice(0, 4);
+    var out = [];
+    cities.forEach(function (c) {
+      T.hotelsForCity(c.name).forEach(function (h) { h.distKm = c.km; out.push(h); });
+    });
+    out.sort(function (a, b) { return a.distKm - b.distKm || b.rating - a.rating; });
+    return limit ? out.slice(0, limit) : out;
+  }
+  function bookNearHotel(city, id) {
+    htState.city = city; htState.nearMode = false;
+    htState.checkin = A.todayStr(0); htState.checkout = A.todayStr(1);
+    htState.guests = 2; htState.rooms = 1; htState.nights = 1;
+    htState.results = annotateHotelDistances(T.hotelsForCity(city));
+    A.show("hotels");
+    if ($("#htCity")) $("#htCity").value = city;
+    if ($("#htIn")) $("#htIn").value = htState.checkin;
+    if ($("#htOut")) $("#htOut").value = htState.checkout;
+    if ($("#htGuests")) $("#htGuests").value = "2";
+    if ($("#htRooms")) $("#htRooms").value = "1";
+    $("#htBar").hidden = false;
+    renderHotelResults();
+    openHotel(id);
+  }
+  function viewAllNearHotels() {
+    if (!userLoc) return;
+    var hotels = nearestHotels(userLoc, 40);
+    if (!hotels.length) return;
+    htState.city = hotels[0].city; htState.nearMode = true;
+    htState.checkin = A.todayStr(0); htState.checkout = A.todayStr(1);
+    htState.guests = 2; htState.rooms = 1; htState.nights = 1;
+    htState.results = hotels;
+    A.show("hotels");
+    if ($("#htCity")) $("#htCity").value = htState.city;
+    if ($("#htIn")) $("#htIn").value = htState.checkin;
+    if ($("#htOut")) $("#htOut").value = htState.checkout;
+    $("#htBar").hidden = false; $("#htDetail").innerHTML = "";
+    if ($("#htSort")) $("#htSort").value = "distance";
+    renderHotelResults();
+  }
+  function renderNearHotels(loc, deniedMsg, hotelsOverride) {
+    var wrap = $("#nearHotelsWrap"); if (!wrap) return;
+    if (!loc || loc.lat == null) {
+      wrap.innerHTML = '<div class="near-hotels glass"><h3>🏨 Hotels near you</h3>' +
+        '<p class="muted">' + esc(deniedMsg ||
+          "Fetch your current location to see the nearest hotels here and book them directly — or search any city manually in Hotels.") +
+        '</p><button type="button" class="btn primary" id="nearHotelsLocBtn">📍 Fetch my location</button> ' +
+        '<button type="button" class="btn outline" data-nav="hotels">Search hotels manually</button></div>';
+      var b = $("#nearHotelsLocBtn");
+      if (b) b.addEventListener("click", function () {
+        var main = $("#locBtn"); if (main) main.click();
+      });
+      return;
+    }
+    var hotels = hotelsOverride || nearestHotels(loc, 6);
+    if (!hotels.length) { wrap.innerHTML = ""; return; }
+    /* Backend when running locally (localhost:3000); standalone fallback above. */
+    if (!hotelsOverride && A.state.apiOk && window.fetch) {
+      fetch(A.apiBase + "/api/hotels/near?lat=" + loc.lat + "&lng=" + loc.lng + "&limit=6")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (j && j.hotels && j.hotels.length) {
+            j.hotels.forEach(function (h) { h.distKm = h.distanceKm; });
+            renderNearHotels(loc, null, j.hotels);
+          }
+        }).catch(function () {});
+    }
+    wrap.innerHTML = '<div class="near-hotels glass"><div class="near-hotels-head">' +
+      "<h3>🏨 Hotels near you · " + esc(hotels[0].city) + "</h3>" +
+      '<button type="button" class="btn outline" id="nearHotelsAllBtn">View all hotels near me</button></div>' +
+      '<p class="muted">Nearest first · approx. distance from you · demo listings &amp; demo payment</p>' +
+      '<div class="near-hotel-grid">' + hotels.map(function (h) {
+        return '<article class="near-hotel-card">' + hotelArt(h) +
+          '<div class="op">' + esc(h.name) + "</div>" +
+          '<div class="cat">' + "★".repeat(h.stars) + " · " + esc(h.area) + ", " + esc(h.city) + "</div>" +
+          "<span class='rating'>★ " + h.rating.toFixed(1) + "</span> " +
+          "<span class='dist-badge'>📍 ~" + h.distKm + " km from you</span>" +
+          '<div class="amenities">' + h.amenities.slice(0, 4).map(function (a) {
+            return "<span>" + esc(a) + "</span>"; }).join("") + "</div>" +
+          '<div class="near-hotel-foot"><span><strong class="price">' + money(h.pricePerNight) +
+          '</strong> <span class="muted">/ night · ' + h.rooms.length + ' room types</span></span>' +
+          '<span class="near-hotel-btns"><button type="button" class="btn outline" data-near-hotel="' +
+          esc(h.city) + "|" + h.id + '">View details</button>' +
+          '<button type="button" class="btn primary" data-near-hotel="' + esc(h.city) + "|" + h.id +
+          '">Book</button></span></div>' +
+          '<p class="near-hotel-links"><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' +
+          hotelMapsQuery(h) + '">📍 View on Google Maps</a> · <a href="tel:' +
+          esc(String(h.phone || "").replace(/\s/g, "")) + '">📞 ' + esc(h.phone || "") + " (demo)</a></p></article>";
+      }).join("") + "</div></div>";
+    $$("#nearHotelsWrap [data-near-hotel]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var parts = btn.dataset.nearHotel.split("|");
+        bookNearHotel(parts[0], parts[1]);
+      });
+    });
+    var all = $("#nearHotelsAllBtn");
+    if (all) all.addEventListener("click", viewAllNearHotels);
+  }
+  document.addEventListener("bus360:location", function (e) {
+    userLoc = e.detail; renderNearHotels(userLoc);
+  });
+  document.addEventListener("bus360:location-denied", function (e) {
+    if (!userLoc) renderNearHotels(null, e.detail +
+      " Hotels near you will appear here once location is fetched.");
+  });
+  window.BUS360_NEAR_HOTELS = { nearest: nearestHotels, render: renderNearHotels,
+    book: bookNearHotel, viewAll: viewAllNearHotels,
+    setLocation: function (loc) { userLoc = loc; renderNearHotels(loc); } };
 
   /* ================= METRO ================= */
   var mtState = { system: T.metros[0], route: null, from: null, to: null };
@@ -1662,8 +1931,9 @@
       }).filter(Boolean);
       var n = nearestItem(cities, loc.lat, loc.lng);
       if (!n) return "";
+      userLoc = loc; renderNearHotels(loc);
       $("#htCity").value = n.item.name;
-      return "📍 Nearest hotel city: " + n.item.name + " · ~" + n.km + " km";
+      return "📍 Nearest hotel city: " + n.item.name + " · ~" + n.km + " km · nearest hotels shown on Home";
     });
     addNearButton("#metroApp", "Metro near me", function (loc) {
       var systems = T.metros.map(function (m, i) {
@@ -1681,5 +1951,6 @@
 
   renderGovt(); renderFlights(); renderTrains(); renderHotels(); renderMetro();
   addNearButtons();
+  renderNearHotels(userLoc);
   window.BUS360_TRAVEL_UI = { ticketHtml: ticketHtml };
 })();
