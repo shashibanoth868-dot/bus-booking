@@ -51,6 +51,18 @@ const CITIES = [
   ['Imphal', 'Manipur', 'IMF'], ['Aizawl', 'Mizoram', 'AJL'],
   ['Kohima', 'Nagaland', 'KOH'], ['Itanagar', 'Arunachal Pradesh', 'ITN'],
   ['Gangtok', 'Sikkim', 'GTK'],
+  // Cities added for full frontend parity (appended; existing ids unchanged).
+  ['Secunderabad', 'Telangana', 'SC'], ['Pondicherry', 'Puducherry', 'PDY2', ['Puducherry']],
+  ['Margao', 'Goa', 'MAO'], ['Port Blair', 'Andaman and Nicobar', 'IXZ'],
+  ['Ajmer', 'Rajasthan', 'AII'], ['Bikaner', 'Rajasthan', 'BKB'],
+  ['Gandhinagar', 'Gujarat', 'GNC'], ['Asansol', 'West Bengal', 'ASN'],
+  ['Rourkela', 'Odisha', 'ROU'], ['Muzaffarpur', 'Bihar', 'MFP'],
+  ['Dhanbad', 'Jharkhand', 'DHN'], ['Bhilai', 'Chhattisgarh', 'BIA'],
+  ['Dibrugarh', 'Assam', 'DIB'], ['Silchar', 'Assam', 'SCL'],
+  ['Jalandhar', 'Punjab', 'JUC'], ['Patiala', 'Punjab', 'PTA'],
+  ['Manali', 'Himachal Pradesh', 'MNL'], ['Dharamshala', 'Himachal Pradesh', 'DHM'],
+  ['Leh', 'Ladakh', 'IXL'], ['Meerut', 'Uttar Pradesh', 'MRT'],
+  ['Ghaziabad', 'Uttar Pradesh', 'GZB'], ['Gurugram', 'Haryana', 'GGN', ['Gurgaon']],
 ].map(([name, state, code, aliases = []], i) => ({ id: `city-${i + 1}`, name, state, code, aliases }));
 
 const OPERATORS = [
@@ -189,4 +201,88 @@ function generateBuses() {
   return buses;
 }
 
-module.exports = { CITIES, OPERATORS, OFFERS, ROUTES, CATEGORIES, generateBuses };
+
+// Approximate coordinates (lat, lng) for distance estimation on generated routes.
+const COORDS = {
+  Hyderabad:[17.385,78.487],Secunderabad:[17.439,78.498],Warangal:[17.968,79.594],Nizamabad:[18.672,78.094],Karimnagar:[18.439,79.128],Khammam:[17.247,80.151],Mancherial:[18.872,79.457],
+  Vijayawada:[16.506,80.648],Visakhapatnam:[17.686,83.218],Guntur:[16.307,80.436],Tirupati:[13.629,79.419],Nellore:[14.442,79.987],Kurnool:[15.828,78.037],Rajahmundry:[17.005,81.778],Kakinada:[16.989,82.247],Anantapur:[14.681,77.600],Kadapa:[14.467,78.825],
+  Bengaluru:[12.972,77.595],Mysuru:[12.296,76.639],Hubballi:[15.364,75.124],Mangaluru:[12.914,74.856],Belagavi:[15.850,74.497],Kalaburagi:[17.329,76.834],
+  Chennai:[13.083,80.270],Coimbatore:[11.017,76.956],Madurai:[9.925,78.120],Tiruchirappalli:[10.790,78.704],Salem:[11.664,78.146],Vellore:[12.917,79.132],Puducherry:[11.941,79.808],Pondicherry:[11.941,79.808],
+  Kochi:[9.932,76.267],Thiruvananthapuram:[8.524,76.937],Kozhikode:[11.258,75.780],Thrissur:[10.528,76.214],
+  Mumbai:[19.076,72.878],Pune:[18.520,73.857],Nagpur:[21.146,79.088],Nashik:[19.998,73.790],Aurangabad:[19.876,75.343],Kolhapur:[16.705,74.243],Solapur:[17.660,75.906],Goa:[15.491,73.827],Margao:[15.283,73.986],
+  Delhi:[28.614,77.209],Gurugram:[28.459,77.027],Noida:[28.535,77.391],Lucknow:[26.847,80.947],Kanpur:[26.449,80.332],Agra:[27.177,78.008],Varanasi:[25.318,82.974],Prayagraj:[25.435,81.846],Meerut:[28.984,77.706],Ghaziabad:[28.669,77.453],Gorakhpur:[26.760,83.374],
+  Jaipur:[26.912,75.787],Jodhpur:[26.239,73.024],Udaipur:[24.585,73.712],Kota:[25.213,75.865],Ajmer:[26.450,74.639],Bikaner:[28.022,73.312],
+  Ahmedabad:[23.023,72.571],Surat:[21.170,72.831],Vadodara:[22.307,73.181],Rajkot:[22.303,70.802],Gandhinagar:[23.223,72.650],
+  Indore:[22.720,75.857],Bhopal:[23.260,77.413],Jabalpur:[23.181,79.987],Gwalior:[26.218,78.182],
+  Kolkata:[22.573,88.364],Siliguri:[26.727,88.395],Durgapur:[23.520,87.312],Asansol:[23.674,86.952],
+  Bhubaneswar:[20.296,85.825],Cuttack:[20.462,85.883],Rourkela:[22.260,84.853],Puri:[19.814,85.832],
+  Patna:[25.594,85.137],Gaya:[24.796,85.000],Muzaffarpur:[26.121,85.364],
+  Ranchi:[23.344,85.309],Jamshedpur:[22.805,86.203],Dhanbad:[23.795,86.430],
+  Raipur:[21.251,81.630],Bhilai:[21.193,81.351],
+  Guwahati:[26.144,91.736],Dibrugarh:[27.472,94.912],Silchar:[24.833,92.778],
+  Shillong:[25.579,91.893],Imphal:[24.817,93.937],Agartala:[23.831,91.286],Aizawl:[23.727,92.718],Kohima:[25.675,94.108],Itanagar:[27.084,93.605],Gangtok:[27.331,88.613],
+  Chandigarh:[30.734,76.779],Ludhiana:[30.901,75.857],Amritsar:[31.634,74.873],Jalandhar:[31.326,75.576],Patiala:[30.339,76.387],
+  Dehradun:[30.316,78.032],Haridwar:[29.946,78.164],Shimla:[31.105,77.173],Manali:[32.240,77.189],Dharamshala:[32.220,76.320],
+  Jammu:[32.726,74.857],Srinagar:[34.084,74.797],Leh:[34.152,77.577],
+  'Port Blair':[11.624,92.727],
+};
+CITIES.forEach((c) => { const xy = COORDS[c.name]; if (xy) { c.lat = xy[0]; c.lng = xy[1]; } });
+
+function hashStr(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function distanceKm(fromCity, toCity) {
+  if (!fromCity || !toCity || fromCity.lat == null || toCity.lat == null) return 400;
+  const rad = Math.PI / 180;
+  const dLat = (toCity.lat - fromCity.lat) * rad;
+  const dLng = (toCity.lng - fromCity.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(fromCity.lat * rad) * Math.cos(toCity.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return Math.max(15, Math.round(6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)) * 1.28));
+}
+
+// Deterministic buses for ANY supported city pair (demo inventory).
+// Same pair => same ids/times/prices every time; caller persists them so
+// seat map + booking work by id.
+function generateRouteBuses(fromCity, toCity) {
+  const from = fromCity.name; const to = toCity.name;
+  const km = distanceKm(fromCity, toCity);
+  const seed = hashStr(`${from}>${to}|bus360-gen`);
+  const rand = prng(seed);
+  const count = km < 200 ? 6 : km < 700 ? 8 : km < 1300 ? 7 : 6;
+  const eligible = OPERATORS.filter((o) => o.type === 'private' || o.state === fromCity.state || o.state === toCity.state);
+  const slots = km >= 700 ? [360, 540, 720, 900, 1080, 1200, 1290, 1380]
+    : [330, 450, 570, 720, 900, 1080, 1200, 1320];
+  const catOffset = Math.floor(rand() * CATEGORIES.length);
+  const buses = [];
+  for (let i = 0; i < count; i++) {
+    const cat = CATEGORIES[(catOffset + i) % CATEGORIES.length];
+    const op = eligible[Math.floor(rand() * eligible.length)];
+    const depMins = slots[Math.floor(i * slots.length / count)] + Math.floor(rand() * 45);
+    const durationMinutes = Math.max(45, Math.round(km / (42 + rand() * 13) * 60));
+    const arrMins = depMins + durationMinutes;
+    const price = Math.max(149, Math.round(((km * 1.25 + 110) * cat.priceMul + rand() * 160 - 80) / 10) * 10 - 1);
+    const amenities = [...cat.amenities];
+    EXTRA_AMENITIES.forEach((a) => { if (rand() > 0.72 && !amenities.includes(a)) amenities.push(a); });
+    buses.push({
+      id: `gen-${seed.toString(36)}-${i + 1}`,
+      operatorId: op.id, operator: op.name,
+      from, to, fromCode: fromCity.code, toCode: toCity.code,
+      category: cat.category, busType: cat.category, ac: cat.ac,
+      departureTime: fmtTime(depMins), arrivalTime: fmtTime(arrMins),
+      arrivalDayOffset: Math.floor(arrMins / 1440),
+      durationMinutes, durationHours: Math.round((durationMinutes / 60) * 10) / 10,
+      price, rating: Math.round((3.6 + rand() * 1.3) * 10) / 10,
+      ratingsCount: 40 + Math.floor(rand() * 2400),
+      totalSeats: cat.seats, seatLayout: cat.layout, amenities,
+      boardingPoints: points(from, depMins, [0, 20, 40], 'boarding'),
+      droppingPoints: points(to, arrMins, [-40, -20, 0], 'dropping'),
+      distanceKm: km, generated: true, demo: true,
+    });
+  }
+  return buses.sort((a, b) => a.departureTime.localeCompare(b.departureTime));
+}
+
+module.exports = { CITIES, OPERATORS, OFFERS, ROUTES, CATEGORIES, generateBuses, generateRouteBuses, distanceKm };

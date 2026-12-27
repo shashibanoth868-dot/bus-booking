@@ -26,7 +26,23 @@
   };
   var API_BASE = load("apiBase", "http://localhost:3000");
 
-  function allBuses() { return D.buses.concat(state.customBuses); }
+  function routeBuses(from, to) {
+    return D.busesForRoute(from, to).concat(state.customBuses.filter(function (b) {
+      return b.from === from && b.to === to;
+    }));
+  }
+  function allBuses() {
+    var gen = [];
+    if (state.search) gen = D.busesForRoute(state.search.from, state.search.to);
+    if (state.bus && gen.indexOf(state.bus) < 0) gen = gen.concat([state.bus]);
+    return D.buses.concat(state.customBuses, gen);
+  }
+  function heroStatsHtml() {
+    return "<div><strong>" + D.coverage.cities + "</strong><span>Cities</span></div>" +
+      "<div><strong>" + D.coverage.routes.toLocaleString("en-IN") + "</strong><span>Routes with buses</span></div>" +
+      "<div><strong>" + D.operators.length + "</strong><span>Operators</span></div>" +
+      "<div><strong>3D</strong><span>Seat selection</span></div>";
+  }
   function toast(msg) {
     var t = $("#toast"); t.textContent = msg; t.hidden = false;
     setTimeout(function () { t.hidden = true; }, 2600);
@@ -67,11 +83,7 @@
     $("#returnDate").min = todayStr(0);
     $("#fromCity").value = "Hyderabad"; $("#toCity").value = "Bengaluru";
 
-    $("#heroStats").innerHTML =
-      "<div><strong>" + D.cities.length + "+</strong><span>Cities</span></div>" +
-      "<div><strong>" + allBuses().length + "+</strong><span>Demo buses</span></div>" +
-      "<div><strong>" + D.operators.length + "</strong><span>Operators</span></div>" +
-      "<div><strong>3D</strong><span>Seat selection</span></div>";
+    $("#heroStats").innerHTML = heroStatsHtml();
 
     $("#destGrid").innerHTML = D.popularDestinations.map(function (name) {
       var city = D.cities.filter(function (c) { return c.name === name; })[0];
@@ -87,7 +99,7 @@
     });
 
     var routeCard = function (r) {
-      var buses = allBuses().filter(function (b) { return b.from === r[0] && b.to === r[1]; });
+      var buses = routeBuses(r[0], r[1]);
       var min = buses.length ? Math.min.apply(null, buses.map(function (b) { return b.price; })) : null;
       return '<button class="route-card" data-route="' + esc(r[0]) + "|" + esc(r[1]) + '">' +
         "<strong>" + esc(r[0]) + " → " + esc(r[1]) + "</strong><br>" +
@@ -187,9 +199,7 @@
   }
   function buildOperatorFilters() {
     var ops = {};
-    allBuses().forEach(function (b) {
-      if (b.from === state.search.from && b.to === state.search.to) ops[b.operator] = true;
-    });
+    routeBuses(state.search.from, state.search.to).forEach(function (b) { ops[b.operator] = true; });
     $("#fOperators").innerHTML = Object.keys(ops).sort().map(function (o) {
       return '<label><input type="checkbox" class="f-op" value="' + esc(o) + '"> ' + esc(o) + "</label>";
     }).join("") || '<span class="muted">No operators</span>';
@@ -222,8 +232,8 @@
     var minRating = Number($("#fRating").value);
     $("#priceVal").textContent = "· up to " + money(maxPrice);
 
-    var list = allBuses().filter(function (b) {
-      return b.from === state.search.from && b.to === state.search.to &&
+    var list = routeBuses(state.search.from, state.search.to).filter(function (b) {
+      return true &&
         (!acVals.length || acVals.indexOf(b.ac ? "ac" : "nonac") >= 0) &&
         (!layoutVals.length || layoutVals.indexOf(b.layout) >= 0) &&
         (!timeVals.length || timeVals.indexOf(timeBucket(b.departureMins)) >= 0) &&
@@ -256,7 +266,7 @@
         "<div class='amenities'>" + b.amenities.map(function (a) { return "<span>" + esc(a) + "</span>"; }).join("") + "</div></div>" +
         "<div class='times'><div><strong>" + b.departure + "</strong><span>" + esc(b.from) + "</span></div>" +
         "<div class='line'></div><div class='dur'>" + b.duration + "<br>" + b.km + " km</div><div class='line'></div>" +
-        "<div><strong>" + b.arrival + (b.nextDay ? " +1d" : "") + "</strong><span>" + esc(b.to) + "</span></div></div>" +
+        "<div><strong>" + b.arrival + ((b.dayOffset || (b.nextDay ? 1 : 0)) ? " +" + (b.dayOffset || 1) + "d" : "") + "</strong><span>" + esc(b.to) + "</span></div></div>" +
         "<div class='fare-box'><div class='fare'>" + money(b.price) + "</div>" +
         "<div class='per'>per seat</div>" +
         (left <= 8 ? "<div class='seats-left'>" + left + " seats left</div>" : "<div class='muted'>" + left + " seats available</div>") +
@@ -270,7 +280,7 @@
   $("#sortBy").addEventListener("change", applyFilters);
   $("#clearFilters").addEventListener("click", function () {
     $$("#filters input[type=checkbox]").forEach(function (e) { e.checked = false; });
-    $("#fPrice").value = 3000; $("#fRating").value = "0"; applyFilters();
+    $("#fPrice").value = 8000; $("#fRating").value = "0"; applyFilters();
   });
 
   /* ---------- seat selection (3D + 2D) ---------- */
@@ -290,7 +300,7 @@
     });
     $("#seatTitle").textContent = bus.operator + " · " + bus.category;
     $("#seatSub").textContent = bus.from + " → " + bus.to + " · " + prettyDate(state.date) +
-      " · " + bus.departure + " – " + bus.arrival + (bus.nextDay ? " (+1 day)" : "") +
+      " · " + bus.departure + " – " + bus.arrival + ((bus.dayOffset || (bus.nextDay ? 1 : 0)) ? " (+" + (bus.dayOffset || 1) + " day)" : "") +
       " · " + bus.busNumber;
     $("#deckToggle").hidden = bus.layout !== "sleeper";
     $$("#deckToggle .toggle").forEach(function (t) {
@@ -596,7 +606,7 @@
       "<div><span>Route</span><strong>" + esc(b.from) + " → " + esc(b.to) + "</strong></div>" +
       "<div><span>Date</span><strong>" + prettyDate(b.date) + "</strong></div>" +
       "<div><span>Departure</span><strong>" + esc(b.departure) + "</strong></div>" +
-      "<div><span>Arrival</span><strong>" + esc(b.arrival) + (b.nextDay ? " (+1 day)" : "") + "</strong></div>" +
+      "<div><span>Arrival</span><strong>" + esc(b.arrival) + ((b.dayOffset || (b.nextDay ? 1 : 0)) ? " (+" + (b.dayOffset || 1) + " day)" : "") + "</strong></div>" +
       "<div><span>Boarding</span><strong>" + esc(b.boarding) + "</strong></div>" +
       "<div><span>Dropping</span><strong>" + esc(b.dropping) + "</strong></div>" +
       "<div><span>Seats</span><strong>" + esc(b.seats.join(", ")) + "</strong></div>" +
@@ -727,7 +737,7 @@
     var seatsSold = confirmed.reduce(function (a, b) { return a + b.seats.length; }, 0);
     $("#adminStats").innerHTML = [
       [money(revenue), "Demo revenue"], [confirmed.length, "Confirmed bookings"],
-      [seatsSold, "Seats sold"], [allBuses().length, "Buses listed"],
+      [seatsSold, "Seats sold"], [D.coverage.routes.toLocaleString("en-IN"), "Routes with buses"],
       [D.cities.length, "Cities"], [D.operators.length, "Operators"]
     ].map(function (s) {
       return '<div class="stat-card glass"><strong>' + s[0] + "</strong><span>" + s[1] + "</span></div>";
@@ -822,13 +832,7 @@
     renderAdmin(); initHomeStatsOnly();
     toast("Bus added");
   });
-  function initHomeStatsOnly() {
-    $("#heroStats").innerHTML =
-      "<div><strong>" + D.cities.length + "+</strong><span>Cities</span></div>" +
-      "<div><strong>" + allBuses().length + "+</strong><span>Demo buses</span></div>" +
-      "<div><strong>" + D.operators.length + "</strong><span>Operators</span></div>" +
-      "<div><strong>3D</strong><span>Seat selection</span></div>";
-  }
+  function initHomeStatsOnly() { $("#heroStats").innerHTML = heroStatsHtml(); }
 
   /* ---------- backend detection (best effort) ---------- */
   function detectApi() {

@@ -31,6 +31,36 @@
       code: c[0].replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() };
   });
 
+  /* Approximate city coordinates (lat, lng) — used only to estimate
+     road distance/duration/price for generated demo routes. */
+  var COORDS = {
+    "Hyderabad":[17.385,78.487],"Secunderabad":[17.439,78.498],"Warangal":[17.968,79.594],"Nizamabad":[18.672,78.094],"Karimnagar":[18.439,79.128],"Khammam":[17.247,80.151],
+    "Vijayawada":[16.506,80.648],"Visakhapatnam":[17.686,83.218],"Guntur":[16.307,80.436],"Tirupati":[13.629,79.419],"Nellore":[14.442,79.987],"Kurnool":[15.828,78.037],"Rajahmundry":[17.005,81.778],"Kakinada":[16.989,82.247],"Anantapur":[14.681,77.600],
+    "Bengaluru":[12.972,77.595],"Mysuru":[12.296,76.639],"Hubballi":[15.364,75.124],"Mangaluru":[12.914,74.856],"Belagavi":[15.850,74.497],"Kalaburagi":[17.329,76.834],
+    "Chennai":[13.083,80.270],"Coimbatore":[11.017,76.956],"Madurai":[9.925,78.120],"Tiruchirappalli":[10.790,78.704],"Salem":[11.664,78.146],"Vellore":[12.917,79.132],"Pondicherry":[11.941,79.808],
+    "Kochi":[9.932,76.267],"Thiruvananthapuram":[8.524,76.937],"Kozhikode":[11.258,75.780],"Thrissur":[10.528,76.214],
+    "Mumbai":[19.076,72.878],"Pune":[18.520,73.857],"Nagpur":[21.146,79.088],"Nashik":[19.998,73.790],"Aurangabad":[19.876,75.343],"Kolhapur":[16.705,74.243],"Solapur":[17.660,75.906],
+    "Delhi":[28.614,77.209],"Gurugram":[28.459,77.027],"Noida":[28.535,77.391],"Lucknow":[26.847,80.947],"Kanpur":[26.449,80.332],"Agra":[27.177,78.008],"Varanasi":[25.318,82.974],"Prayagraj":[25.435,81.846],"Meerut":[28.984,77.706],"Ghaziabad":[28.669,77.453],"Gorakhpur":[26.760,83.374],
+    "Jaipur":[26.912,75.787],"Jodhpur":[26.239,73.024],"Udaipur":[24.585,73.712],"Kota":[25.213,75.865],"Ajmer":[26.450,74.639],"Bikaner":[28.022,73.312],
+    "Ahmedabad":[23.023,72.571],"Surat":[21.170,72.831],"Vadodara":[22.307,73.181],"Rajkot":[22.303,70.802],"Gandhinagar":[23.223,72.650],
+    "Indore":[22.720,75.857],"Bhopal":[23.260,77.413],"Jabalpur":[23.181,79.987],"Gwalior":[26.218,78.182],
+    "Kolkata":[22.573,88.364],"Siliguri":[26.727,88.395],"Durgapur":[23.520,87.312],"Asansol":[23.674,86.952],
+    "Bhubaneswar":[20.296,85.825],"Cuttack":[20.462,85.883],"Rourkela":[22.260,84.853],
+    "Patna":[25.594,85.137],"Gaya":[24.796,85.000],"Muzaffarpur":[26.121,85.364],
+    "Ranchi":[23.344,85.309],"Jamshedpur":[22.805,86.203],"Dhanbad":[23.795,86.430],
+    "Raipur":[21.251,81.630],"Bhilai":[21.193,81.351],
+    "Guwahati":[26.144,91.736],"Dibrugarh":[27.472,94.912],"Silchar":[24.833,92.778],
+    "Shillong":[25.579,91.893],"Imphal":[24.817,93.937],"Agartala":[23.831,91.286],"Aizawl":[23.727,92.718],"Kohima":[25.675,94.108],"Itanagar":[27.084,93.605],"Gangtok":[27.331,88.613],
+    "Chandigarh":[30.734,76.779],"Ludhiana":[30.901,75.857],"Amritsar":[31.634,74.873],"Jalandhar":[31.326,75.576],"Patiala":[30.339,76.387],
+    "Dehradun":[30.316,78.032],"Haridwar":[29.946,78.164],"Shimla":[31.105,77.173],"Manali":[32.240,77.189],"Dharamshala":[32.220,76.320],
+    "Jammu":[32.726,74.857],"Srinagar":[34.084,74.797],"Leh":[34.152,77.577],
+    "Panaji":[15.491,73.827],"Margao":[15.283,73.986],"Port Blair":[11.624,92.727]
+  };
+
+  CITIES.forEach(function (c) {
+    var xy = COORDS[c.name]; if (xy) { c.lat = xy[0]; c.lng = xy[1]; }
+  });
+
   var OPERATORS = [
     "Orange Travels","VRL Travels","KPN Travels","SRS Travels","APSRTC","TSRTC",
     "IntrCity SmartBus","Zingbus","Neeta Tours","Kaveri Travels","Sharma Travels",
@@ -116,7 +146,7 @@
         category: cat.type, layout: cat.layout, ac: cat.ac,
         departureMins: dep, departure: fmtTime(dep),
         arrivalMins: dep + durMin, arrival: fmtTime(dep + durMin),
-        nextDay: dep + durMin >= 1440,
+        nextDay: dep + durMin >= 1440, dayOffset: Math.floor((dep + durMin) / 1440),
         durationMins: durMin,
         duration: Math.floor(durMin / 60) + "h " + (durMin % 60) + "m",
         price: price,
@@ -127,6 +157,99 @@
       });
     }
   });
+
+
+  /* ---------- all-route coverage: deterministic generated buses ----------
+     Curated routes above keep their buses. For ANY other pair of supported
+     cities, buses are generated deterministically from the city pair
+     (seeded PRNG): same IDs, times and prices on every load, so search,
+     seat map and booking always agree. Distance is estimated from city
+     coordinates (haversine x road factor). Demo inventory only. */
+  var cityByName = {};
+  CITIES.forEach(function (c) { cityByName[c.name] = c; });
+  var curatedKeys = {};
+  BUSES.forEach(function (b) { curatedKeys[b.from + ">" + b.to] = true; });
+
+  function distanceKm(from, to) {
+    var a = cityByName[from], b = cityByName[to];
+    if (!a || !b || a.lat == null || b.lat == null) return 400;
+    var rad = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a.lat * rad) * Math.cos(b.lat * rad) *
+      Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    var straight = 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    return Math.max(15, Math.round(straight * 1.28));
+  }
+
+  var STATE_RTC = {
+    "Andhra Pradesh": "APSRTC", "Telangana": "TSRTC", "Karnataka": "KSRTC",
+    "Maharashtra": "MSRTC", "Rajasthan": "RSRTC", "Uttar Pradesh": "UPSRTC"
+  };
+  var routeCache = {};
+
+  function generateRouteBuses(from, to) {
+    var km = distanceKm(from, to);
+    var seed = hashStr(from + ">" + to + "|bus360-gen");
+    var rnd = mulberry32(seed);
+    var count = km < 200 ? 6 : km < 700 ? 8 : km < 1300 ? 7 : 6;
+    var fromCity = cityByName[from], toCity = cityByName[to];
+    var eligible = OPERATORS.filter(function (op) {
+      var isRtc = Object.keys(STATE_RTC).some(function (st) { return STATE_RTC[st] === op; });
+      if (!isRtc) return true;
+      return (fromCity && STATE_RTC[fromCity.state] === op) ||
+             (toCity && STATE_RTC[toCity.state] === op);
+    });
+    /* departure slots spread across the day; long routes skew evening */
+    var slots = km >= 700
+      ? [360, 540, 720, 900, 1080, 1200, 1290, 1380]
+      : [330, 450, 570, 720, 900, 1080, 1200, 1320];
+    var catOffset = Math.floor(rnd() * CATEGORIES.length);
+    var buses = [];
+    for (var i = 0; i < count; i++) {
+      var cat = CATEGORIES[(catOffset + i) % CATEGORIES.length];
+      var op = eligible[Math.floor(rnd() * eligible.length)];
+      var dep = slots[Math.floor(i * slots.length / count)] + Math.floor(rnd() * 45);
+      var speed = 42 + rnd() * 13;
+      var durMin = Math.max(45, Math.round(km / speed * 60));
+      var base = Math.round((km * 1.25 + 110) * cat.priceMul / 10) * 10;
+      var price = Math.max(149, base + Math.floor(rnd() * 160) - 80);
+      var amen = AMENITIES.filter(function () { return rnd() > 0.45; }).slice(0, 5);
+      if (!amen.length) amen = ["Charging Point"];
+      var arr = dep + durMin;
+      buses.push({
+        id: "GEN" + seed.toString(36).toUpperCase() + "-" + (i + 1),
+        operator: op, from: from, to: to, km: km, generated: true,
+        category: cat.type, layout: cat.layout, ac: cat.ac,
+        departureMins: dep, departure: fmtTime(dep),
+        arrivalMins: arr, arrival: fmtTime(arr),
+        nextDay: arr >= 1440, dayOffset: Math.floor(arr / 1440),
+        durationMins: durMin,
+        duration: Math.floor(durMin / 60) + "h " + (durMin % 60) + "m",
+        price: price,
+        rating: Math.round((3.6 + rnd() * 1.3) * 10) / 10,
+        ratingCount: 120 + Math.floor(rnd() * 4800),
+        amenities: amen,
+        busNumber: (fromCity ? fromCity.code : "BUS") + " " +
+          String.fromCharCode(65 + Math.floor(rnd() * 26)) +
+          String.fromCharCode(65 + Math.floor(rnd() * 26)) + " " +
+          (1000 + Math.floor(rnd() * 9000))
+      });
+    }
+    return buses.sort(function (a, b) { return a.departureMins - b.departureMins; });
+  }
+
+  /* Buses for any supported city pair: curated if present, else generated. */
+  function busesForRoute(from, to) {
+    if (!cityByName[from] || !cityByName[to] || from === to) return [];
+    var key = from + ">" + to;
+    if (!routeCache[key]) {
+      routeCache[key] = curatedKeys[key]
+        ? BUSES.filter(function (b) { return b.from === from && b.to === to; })
+        : generateRouteBuses(from, to);
+    }
+    return routeCache[key];
+  }
 
   function pointsFor(city, baseMins, kind) {
     var names = kind === "boarding"
@@ -191,6 +314,11 @@
     cities: CITIES, operators: OPERATORS, categories: CATEGORIES, buses: BUSES,
     offers: OFFERS, popularRoutes: POPULAR_ROUTES,
     popularDestinations: POPULAR_DESTINATIONS, faqs: FAQS,
-    pointsFor: pointsFor, seatMap: seatMap, fmtTime: fmtTime, hashStr: hashStr
+    pointsFor: pointsFor, seatMap: seatMap, fmtTime: fmtTime, hashStr: hashStr,
+    busesForRoute: busesForRoute, distanceKm: distanceKm,
+    coverage: { cities: CITIES.length,
+      routes: CITIES.length * (CITIES.length - 1),
+      curatedBuses: BUSES.length,
+      curatedRoutes: Object.keys(curatedKeys).length }
   };
 })();

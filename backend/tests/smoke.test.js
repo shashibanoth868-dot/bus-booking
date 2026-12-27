@@ -166,6 +166,30 @@ async function main() {
     r = await call('GET', `/api/buses/${newBusId}`);
     check('deleted bus 404', r.status === 404);
 
+
+    // All-route coverage: previously-empty pairs now return generated buses.
+    for (const [f, t] of [['Hyderabad', 'Delhi'], ['Chennai', 'Mumbai'], ['Kolkata', 'Chennai'],
+      ['Vijayawada', 'Pune'], ['Guwahati', 'Delhi'], ['Leh', 'Port Blair']]) {
+      r = await call('GET', `/api/buses?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}&date=2027-01-05`);
+      check(`all-route search ${f}->${t}`, r.status === 200 && r.data.count >= 5 &&
+        r.data.buses.every((b) => b.from === f && b.to === t && b.price > 0 && b.boardingPoints.length),
+        `count=${r.data && r.data.count}`);
+    }
+    r = await call('GET', '/api/buses?from=Hyderabad&to=Delhi&date=2027-01-05');
+    const genIds = r.data.buses.map((b) => b.id).join(',');
+    const genBus = r.data.buses[0];
+    r = await call('GET', '/api/buses?from=Hyderabad&to=Delhi&date=2027-01-06');
+    check('generated route stable ids (persisted)', r.data.buses.map((b) => b.id).join(',') === genIds);
+    r = await call('GET', `/api/buses/${genBus.id}?date=2027-01-05`);
+    check('generated bus detail + seat map', r.status === 200 && r.data.bus.seatMap.length === genBus.totalSeats);
+    r = await call('POST', '/api/bookings', {
+      body: { busId: genBus.id, date: '2027-01-05', seatNumbers: [1], phone: '9000000003', passengerName: 'Gen Route' },
+    });
+    check('booking on generated route', r.status === 201 && /^BUS360[A-Z0-9]{6}$/.test(r.data.booking.id), JSON.stringify(r.data));
+    const genBookingId = r.data.booking.id;
+    r = await call('POST', `/api/bookings/${genBookingId}/cancel`, { body: { phone: '9000000003' } });
+    check('cancel generated-route booking', r.status === 200 && r.data.booking.status === 'cancelled');
+
     // JSON fallback: a fresh process with a .json DB_PATH must seed + serve.
     const { execFileSync } = require('child_process');
     const jsonDb = path.join(os.tmpdir(), `bus360-test-${process.pid}.json`);

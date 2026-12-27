@@ -24,7 +24,10 @@ plus a Node.js + Express REST API with a SQLite database.
   Passengers), swap cities, city autocomplete, recent searches, popular
   destinations, popular routes, offers, featured operators.
 - **India-wide data** — 106 cities across 34 states/UTs, 18 operators,
-  250 demo buses on 63 routes (AC Sleeper, Non-AC Sleeper, Volvo AC
+  **buses on all 11,130 city-pair routes** — 250 curated demo buses on
+  63 popular routes plus deterministic generated demo buses (6–8 per route,
+  seeded by city pair, distance estimated from city coordinates) for every
+  other pair, so no search comes back empty (AC Sleeper, Non-AC Sleeper, Volvo AC
   Semi-Sleeper, AC Seater, Non-AC Seater).
 - **Filters & sorting** — AC/Non-AC, sleeper/seater, departure time band,
   max price, minimum rating, operator; sort by departure, price, duration,
@@ -54,7 +57,9 @@ plus a Node.js + Express REST API with a SQLite database.
 ### Backend (`backend/` — Node.js + Express)
 - **Database:** Node's built-in `node:sqlite` with automatic JSON-file
   fallback. Tables: users, cities, operators, buses, bookings, payments,
-  offers. Seeded deterministically: 88 cities, 15 operators, 320 buses.
+  offers. Seeded deterministically: 110 cities, 15 operators, 320 curated
+  buses; searching any other supported pair generates its buses once and
+  persists them to SQLite (stable ids), so seat map/booking work by id.
 - **Auth:** register/login with scrypt password hashing + Bearer tokens.
 - **Bookings:** create (double-booking protection per bus+date+seat),
   list, view, cancel; PNR-style IDs; server-computed fares.

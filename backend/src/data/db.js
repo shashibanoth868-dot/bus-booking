@@ -9,11 +9,11 @@ const seed = require('./seed');
 
 const TABLES = {
   users: { numeric: [], boolean: [], json: [] },
-  cities: { numeric: [], boolean: [], json: ['aliases'] },
+  cities: { numeric: ['lat', 'lng'], boolean: [], json: ['aliases'] },
   operators: { numeric: ['rating'], boolean: ['demo'], json: [] },
   buses: {
-    numeric: ['arrivalDayOffset', 'durationMinutes', 'durationHours', 'price', 'rating', 'ratingsCount', 'totalSeats'],
-    boolean: ['ac', 'demo'],
+    numeric: ['arrivalDayOffset', 'durationMinutes', 'durationHours', 'price', 'rating', 'ratingsCount', 'totalSeats', 'distanceKm'],
+    boolean: ['ac', 'demo', 'generated'],
     json: ['amenities', 'boardingPoints', 'droppingPoints'],
   },
   bookings: { numeric: ['totalPrice', 'total'], boolean: [], json: ['seatNumbers', 'seats', 'passengers'] },
@@ -23,10 +23,10 @@ const TABLES = {
 // Column set per table = union of seed fields + fields written by routes.
 const FIELDS = {
   users: ['id', 'name', 'email', 'phone', 'salt', 'passwordHash', 'tokenHash', 'createdAt'],
-  cities: ['id', 'name', 'state', 'code', 'aliases'],
+  cities: ['id', 'name', 'state', 'code', 'aliases', 'lat', 'lng'],
   operators: ['id', 'name', 'type', 'state', 'rating', 'demo'],
   buses: ['id', 'operatorId', 'operator', 'from', 'to', 'fromCode', 'toCode', 'category', 'busType', 'ac',
-    'departureTime', 'arrivalTime', 'arrivalDayOffset', 'durationMinutes', 'durationHours', 'price',
+    'departureTime', 'arrivalTime', 'arrivalDayOffset', 'durationMinutes', 'durationHours', 'price', 'distanceKm', 'generated',
     'rating', 'ratingsCount', 'totalSeats', 'seatLayout', 'amenities', 'boardingPoints', 'droppingPoints', 'demo'],
   bookings: ['id', 'pnr', 'userId', 'busId', 'date', 'seatNumbers', 'seats', 'passengers', 'passengerName',
     'phone', 'email', 'boardingPoint', 'droppingPoint', 'totalPrice', 'total', 'status', 'paymentStatus',
@@ -80,6 +80,15 @@ function initSqlite() {
       return `"${col(f)}" ${type}${f === 'id' ? ' PRIMARY KEY' : ''}`;
     });
     sqlite.exec(`CREATE TABLE IF NOT EXISTS "${table}" (${cols.join(', ')})`);
+    // Migrate existing DBs: add any columns introduced after first seed.
+    const existing = new Set(sqlite.prepare(`PRAGMA table_info("${table}")`).all().map((r) => r.name));
+    FIELDS[table].forEach((f) => {
+      if (!existing.has(col(f))) {
+        const type = TABLES[table].numeric.includes(f) ? 'REAL'
+          : TABLES[table].boolean.includes(f) ? 'INTEGER' : 'TEXT';
+        sqlite.exec(`ALTER TABLE "${table}" ADD COLUMN "${col(f)}" ${type}`);
+      }
+    });
   }
   kind = 'sqlite';
 }
@@ -169,12 +178,26 @@ const db = {
 };
 
 function seedIfEmpty() {
-  if (db.count('cities') > 0) return false;
-  db.insertMany('cities', seed.CITIES);
-  db.insertMany('operators', seed.OPERATORS);
-  db.insertMany('offers', seed.OFFERS);
-  db.insertMany('buses', seed.generateBuses());
-  return true;
+  if (db.count('cities') === 0) {
+    db.insertMany('cities', seed.CITIES);
+    db.insertMany('operators', seed.OPERATORS);
+    db.insertMany('offers', seed.OFFERS);
+    db.insertMany('buses', seed.generateBuses());
+    return true;
+  }
+  // Existing DB: add catalog rows introduced later (new cities etc.) and
+  // backfill coordinates, without touching bookings/users.
+  const haveCities = new Map(db.all('cities').map((c) => [c.name, c]));
+  seed.CITIES.forEach((c) => {
+    const cur = haveCities.get(c.name);
+    if (!cur) { if (!db.getById('cities', c.id)) db.insert('cities', c); }
+    else if (cur.lat == null && c.lat != null) db.update('cities', cur.id, { lat: c.lat, lng: c.lng });
+  });
+  const haveOps = new Set(db.all('operators').map((o) => o.name));
+  seed.OPERATORS.forEach((o) => { if (!haveOps.has(o.name) && !db.getById('operators', o.id)) db.insert('operators', o); });
+  const haveOffers = new Set(db.all('offers').map((o) => o.code));
+  seed.OFFERS.forEach((o) => { if (!haveOffers.has(o.code) && !db.getById('offers', o.id)) db.insert('offers', o); });
+  return false;
 }
 seedIfEmpty();
 

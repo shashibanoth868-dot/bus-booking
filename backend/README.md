@@ -7,6 +7,15 @@ REST API for the BUS360 bus ticket booking app, built with **Node.js + Express**
 > Demo payments never charge real money, and card details are never accepted
 > or stored by this API.
 
+## All-route coverage
+
+110 cities. `GET /api/buses?from=X&to=Y` returns buses for **every**
+supported pair: curated routes from the seed, and for any other pair,
+deterministic generated demo buses (seeded by city pair, distance from
+city coordinates) that are persisted to SQLite on first search with
+stable ids — seat map, booking and cancel work exactly like curated
+buses. Demo inventory only, not live availability.
+
 ## Highlights
 
 - **Database:** Node's built-in `node:sqlite` (Node ≥ 22.5; no native install),
@@ -18,7 +27,7 @@ REST API for the BUS360 bus ticket booking app, built with **Node.js + Express**
   15 operators (Orange, VRL, KPN, SRS, APSRTC, TSRTC, IntrCity, Zingbus, …),
   64 routes (Hyderabad–Bengaluru/Chennai/Vijayawada/Mumbai, Delhi–Jaipur,
   Mumbai–Pune, Bengaluru–Chennai, Chennai–Coimbatore, Delhi–Lucknow,
-  Kolkata–Bhubaneswar, …) generating **320 buses** across AC/Non-AC Sleeper,
+  Kolkata–Bhubaneswar, …) generating **320 curated buses** across AC/Non-AC Sleeper,
   AC/Non-AC Seater and Volvo AC Semi-Sleeper, with timings, prices, ratings,
   amenities, boarding/dropping points and seat layouts.
 - **Auth:** register/login with scrypt-hashed passwords + Bearer tokens.

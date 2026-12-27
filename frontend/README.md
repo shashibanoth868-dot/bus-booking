@@ -11,7 +11,9 @@ Live site: https://shashibanoth868-dot.github.io/bus-booking/frontend/
 ## Features
 - Hero search with city autocomplete (106 cities), swap, dates, passengers,
   recent searches, popular destinations/routes, offers, featured operators
-- 250 demo buses on 63 routes; filters (AC, sleeper/seater, time, price,
+- Buses on **all 11,130 routes** (106 cities): 250 curated demo buses on 63
+  popular routes + deterministic generated demo buses for every other pair
+  (same ids/times/prices on every load); filters (AC, sleeper/seater, time, price,
   rating, operator) and sorting
 - 3D rotatable seat selection (lower/upper berths, ladies seats) + 2D map
 - Boarding/dropping points, passenger validation, offer codes

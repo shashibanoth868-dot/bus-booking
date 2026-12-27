@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../data/db');
+const seed = require('../data/seed');
 const { isValidDate, today, resolveCity, bookedSeats, seatMap, withAvailability } = require('../utils');
 
 const router = express.Router();
@@ -28,6 +29,16 @@ router.get('/', (req, res) => {
   // falls back to a case-insensitive exact name match (legacy behaviour).
   const fromCity = from ? resolveCity(from) : null;
   const toCity = to ? resolveCity(to) : null;
+  // All-route coverage: any supported pair gets deterministic demo buses,
+  // generated once and persisted so seat map/booking work by bus id.
+  if (fromCity && toCity && fromCity.name !== toCity.name) {
+    const existing = db.find('buses', (b) => b.from === fromCity.name && b.to === toCity.name);
+    if (!existing.length) {
+      seed.generateRouteBuses(fromCity, toCity).forEach((b) => {
+        if (!db.getById('buses', b.id)) db.insert('buses', b);
+      });
+    }
+  }
   let buses = db.all('buses');
   if (from) buses = buses.filter((b) => (fromCity ? b.from === fromCity.name : b.from.toLowerCase() === String(from).toLowerCase()));
   if (to) buses = buses.filter((b) => (toCity ? b.to === toCity.name : b.to.toLowerCase() === String(to).toLowerCase()));
