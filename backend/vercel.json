@@ -1,0 +1,5 @@
+{
+  "version": 2,
+  "env": { "DB_PATH": "/tmp/bus360.sqlite" },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index.js" }]
+}
