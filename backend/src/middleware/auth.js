@@ -45,11 +45,11 @@ function optionalAuth(req, res, next) {
   next();
 }
 
-// DEMO admin guard: header x-admin-token must match env ADMIN_TOKEN
-// (default 'bus360-admin-demo'). Set a real ADMIN_TOKEN before any deployment;
-// this is a demo convenience, not production-grade admin auth.
+// Admin guard: header x-admin-token must match env ADMIN_TOKEN.
+// No default password — if ADMIN_TOKEN is not set, admin API is disabled.
 function requireAdmin(req, res, next) {
-  const expected = process.env.ADMIN_TOKEN || 'bus360-admin-demo';
+  const expected = process.env.ADMIN_TOKEN;
+  if (!expected) return res.status(503).json({ error: 'Admin API disabled: ADMIN_TOKEN not set on server' });
   const given = req.headers['x-admin-token'] || '';
   const a = Buffer.from(String(given));
   const b = Buffer.from(expected);

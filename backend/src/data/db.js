@@ -49,11 +49,12 @@ const FIELDS = {
 };
 const col = (field) => field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'bus360.sqlite');
+const DB_PATH = process.env.DB_PATH
+  || (process.env.VERCEL ? '/tmp/bus360.sqlite' : path.join(__dirname, 'bus360.sqlite'));
 let kind = 'json';
 let sqlite = null;
 let jsonData = null;
-let jsonPath = DB_PATH.endsWith('.json') ? DB_PATH : path.join(__dirname, 'db.json');
+let jsonPath = DB_PATH.endsWith('.json') ? DB_PATH : `${DB_PATH}.json`;
 
 function encode(table, obj) {
   const spec = TABLES[table];

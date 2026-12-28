@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUS360 Admin — Bookings & Users</title>
+<style>
+:root{--bg:#F8F6F2;--surface:#fff;--brand:#E85D26;--brand-dark:#C94B1C;--ink:#252525;--muted:#77736F;--line:#E8E1D8;--radius:16px;--shadow:0 10px 30px rgba(37,37,37,.08)}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--ink);color:#F8F6F2;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header b{font-size:20px}header b span{color:var(--brand)}header a{color:#F8F6F2}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:20px}
+input{font:inherit;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;margin:8px 0}
+button{font:inherit;cursor:pointer;border:none;border-radius:10px;padding:12px 20px;background:var(--brand);color:#fff;font-weight:700}
+button:hover{background:var(--brand-dark)}button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px}.stat b{font-size:24px;display:block;color:var(--brand-dark)}
+h2{margin:0 0 14px}.muted{color:var(--muted)}.err{color:#D9534F;font-weight:700}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
+th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;background:#FDECE4;color:var(--brand-dark);font-weight:700;font-size:12px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header><b>BUS<span>360</span> Admin</b><a href="index.html">← Main website</a></header>
+<main>
+  <section class="card" id="loginCard">
+    <h2>Admin login</h2>
+    <p class="muted">Enter the admin password to see bookings and users from the database.</p>
+    <input type="password" id="pw" placeholder="Admin password" autocomplete="current-password">
+    <button id="loginBtn">Login &amp; load data</button>
+    <p class="err hidden" id="loginErr"></p>
+  </section>
+
+  <div id="data" class="hidden">
+    <section class="card"><h2>Overview</h2><div class="stats" id="stats"></div>
+      <p class="muted">Note: database is temporary on the free server — bookings/users reset when the server restarts. Data is demo until provider keys are connected.</p>
+      <button class="ghost" id="refreshBtn">Refresh</button> <button class="ghost" id="logoutBtn">Logout</button>
+    </section>
+    <section class="card"><h2>Bookings</h2><div id="bookings"></div></section>
+    <section class="card"><h2>Users</h2><div id="users"></div></section>
+  </div>
+</main>
+<script>
+var API = "https://bus360-backend-gold.vercel.app";
+var key = sessionStorage.getItem("bus360AdminKey") || "";
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function get(path){return fetch(API+path,{headers:{"x-admin-token":key}}).then(function(r){
+  if(!r.ok) return r.json().catch(function(){return{}}).then(function(d){throw new Error(d.error||("Error "+r.status))});
+  return r.json()})}
+function table(rows, cols, empty){
+  if(!rows.length) return '<p class="muted">'+empty+'</p>';
+  return '<div class="tablewrap"><table><thead><tr>'+cols.map(function(c){return "<th>"+c[0]+"</th>"}).join("")+
+    "</tr></thead><tbody>"+rows.map(function(r){return "<tr>"+cols.map(function(c){return "<td>"+c[1](r)+"</td>"}).join("")+"</tr>"}).join("")+
+    "</tbody></table></div>"}
+function load(){
+  var err=document.getElementById("loginErr"); err.classList.add("hidden");
+  Promise.all([get("/api/admin/stats"),get("/api/admin/bookings"),get("/api/admin/users")]).then(function(res){
+    var s=res[0].stats, bookings=res[1].bookings||[], users=res[2].users||[];
+    document.getElementById("loginCard").classList.add("hidden");
+    document.getElementById("data").classList.remove("hidden");
+    document.getElementById("stats").innerHTML=
+      [["Bookings",s.bookings],["Confirmed",s.confirmedBookings],["Users",s.users],
+       ["Booked value","₹"+Number(s.bookedValue||0).toLocaleString("en-IN")],
+       ["Revenue (paid)","₹"+Number(s.revenue||0).toLocaleString("en-IN")]]
+      .map(function(x){return '<div class="stat"><b>'+esc(x[1])+"</b>"+esc(x[0])+"</div>"}).join("");
+    document.getElementById("bookings").innerHTML=table(bookings,[
+      ["PNR / ID",function(b){return esc(b.pnr||b.id)}],
+      ["Type",function(b){return '<span class="pill">'+esc(b.type||"bus")+"</span>"}],
+      ["Route / Item",function(b){return esc(b.from&&b.to?b.from+" → "+b.to:(b.itemId||b.busId||"—"))}],
+      ["Date",function(b){return esc(b.date||b.journeyDate||"—")}],
+      ["Passenger",function(b){return esc(b.passengerName||(b.passengers&&b.passengers[0]&&b.passengers[0].name)||"—")+"<br><span class='muted'>"+esc(b.phone||"")+"</span>"}],
+      ["Seats",function(b){return esc((b.seatNumbers||b.seats||[]).join(", ")||"—")}],
+      ["Amount",function(b){return "₹"+Number(b.totalPrice||b.total||0).toLocaleString("en-IN")}],
+      ["Status",function(b){return esc(b.status||"—")+"<br><span class='muted'>"+esc(b.paymentStatus||"")+"</span>"}],
+      ["Booked on",function(b){return esc(b.createdAt?new Date(b.createdAt).toLocaleString("en-IN"):"—")}]
+    ],"No bookings in the database yet. When someone books on the website, it will appear here.");
+    document.getElementById("users").innerHTML=table(users,[
+      ["Name",function(u){return esc(u.name)}],
+      ["Email",function(u){return esc(u.email)}],
+      ["Phone",function(u){return esc(u.phone||"—")}],
+      ["Registered",function(u){return esc(u.createdAt?new Date(u.createdAt).toLocaleString("en-IN"):"—")}]
+    ],"No registered users yet. Users who sign up on the website will appear here.");
+  }).catch(function(e){
+    sessionStorage.removeItem("bus360AdminKey");
+    err.textContent=e.message==="Missing or invalid x-admin-token header"?"Wrong admin password. Try again.":e.message;
+    err.classList.remove("hidden");
+  });
+}
+document.getElementById("loginBtn").onclick=function(){
+  key=document.getElementById("pw").value.trim();
+  if(!key)return;
+  sessionStorage.setItem("bus360AdminKey",key); load();
+};
+document.getElementById("pw").addEventListener("keydown",function(e){if(e.key==="Enter")document.getElementById("loginBtn").click()});
+document.getElementById("refreshBtn").onclick=load;
+document.getElementById("logoutBtn").onclick=function(){
+  sessionStorage.removeItem("bus360AdminKey"); key="";
+  document.getElementById("data").classList.add("hidden");
+  document.getElementById("loginCard").classList.remove("hidden");
+};
+if(key) load();
+</script>
+</body>
+</html>

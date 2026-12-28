@@ -34,6 +34,13 @@ router.get('/bookings', (req, res) => {
   res.json({ count: bookings.length, bookings: bookings.map(enrich) });
 });
 
+router.get('/users', (req, res) => {
+  const users = db.all('users')
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    .map((u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone || null, createdAt: u.createdAt || null }));
+  res.json({ count: users.length, users });
+});
+
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 function validateBusInput(body, partial) {
   const errors = [];

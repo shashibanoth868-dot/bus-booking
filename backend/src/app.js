@@ -50,7 +50,7 @@ app.get('/', (req, res) => res.json({
     'GET /api/hotels/:id?lat=&lng=',
     'GET /api/metro/systems', 'GET /api/metro/route?city=Hyderabad&from=&to=',
     'POST /api/payments/demo', 'POST /api/payments/razorpay/order', 'POST /api/payments/razorpay/verify',
-    'GET /api/admin/stats', 'GET /api/admin/bookings',
+    'GET /api/admin/stats', 'GET /api/admin/bookings', 'GET /api/admin/users',
     'POST /api/admin/buses', 'PUT /api/admin/buses/:id', 'DELETE /api/admin/buses/:id',
   ],
 }));
