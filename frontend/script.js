@@ -24,7 +24,8 @@
     session: load("session", null), recent: load("recent", []),
     customBuses: load("customBuses", []), apiOk: false
   };
-  var API_BASE = load("apiBase", "http://localhost:3000");
+  var API_BASE = load("apiBase", "https://bus360-backend-gold.vercel.app");
+  if (API_BASE === "http://localhost:3000") API_BASE = "https://bus360-backend-gold.vercel.app";
 
   function routeBuses(from, to) {
     return D.busesForRoute(from, to).concat(state.customBuses.filter(function (b) {

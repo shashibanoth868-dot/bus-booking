@@ -38,7 +38,8 @@ Live site: https://shashibanoth868-dot.github.io/bus-booking/frontend/
   (100dvh, safe-area, 44px tap targets, 16px inputs); bookings saved in `localStorage`
 
 Demo data only — not live operator inventory, no real payments.
-Backend API is in `../backend/`; when it runs on `http://localhost:3000`
-the frontend syncs bookings/payments/auth to it automatically.
+Backend API is in `../backend/`, deployed at
+https://bus360-backend-gold.vercel.app — the frontend syncs
+bookings/payments/auth to it automatically, with standalone demo fallback.
 
 Built by Banoth Shashikanth — CSE 2nd year, IIT BHU.
